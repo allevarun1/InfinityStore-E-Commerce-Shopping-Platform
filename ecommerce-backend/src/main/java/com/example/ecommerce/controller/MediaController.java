@@ -39,6 +39,10 @@ public class MediaController {
     @DeleteMapping("/api/admin/media/unused")
     public MediaService.Cleanup deleteUnused() { return media.deleteUnused(); }
 
+    /** Adds back every photo and video found in R2 that the library does not list (after the database was replaced). */
+    @PostMapping("/api/admin/media/restore-from-r2")
+    public java.util.Map<String, Integer> restoreFromR2() { return java.util.Map.of("restored", media.restoreFromR2()); }
+
     @DeleteMapping("/api/admin/media/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         media.delete(id);

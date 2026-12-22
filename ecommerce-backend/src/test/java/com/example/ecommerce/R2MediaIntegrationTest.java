@@ -35,6 +35,7 @@ class R2MediaIntegrationTest extends IntegrationTestSupport {
     @Autowired MediaAssetRepository media;
     @Autowired MediaService mediaService;
     @MockBean R2Storage r2;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @BeforeEach
     void r2On() {
@@ -117,6 +118,51 @@ class R2MediaIntegrationTest extends IntegrationTestSupport {
         mvc.perform(multipart("/api/admin/media").file(new MockMultipartFile("file", "a.png", "image/png", PNG))
                 .header("Authorization", "Bearer " + adminToken())).andExpect(status().isBadRequest());
         assertEquals(0, media.count());
+    }
+
+    @Test
+    void filesLeftInR2AfterTheDatabaseWasReplacedComeBackOnce() throws Exception {
+        MediaAsset existing = new MediaAsset();
+        existing.setName("kept.png");
+        existing.setContentType("image/png");
+        existing.setKind(MediaAsset.Kind.IMAGE);
+        existing.setSizeBytes(10);
+        existing.setChecksum("1111111111");
+        existing.setStorageKey("media/1111111111");
+        media.save(existing);
+        when(r2.list("media/")).thenReturn(java.util.List.of(
+                new R2Storage.Item("media/1111111111", 10),          // already listed
+                new R2Storage.Item("media/aaaaaaaaaa", 2000),        // old photo
+                new R2Storage.Item("media/aaaaaaaaaa-w640", 300),    // its card-sized copy, not a file of its own
+                new R2Storage.Item("media/bbbbbbbbbb", 3_000_000),   // old video
+                new R2Storage.Item("media/cccccccccc", 50)));        // not a photo or video
+        when(r2.head("media/aaaaaaaaaa")).thenReturn(new R2Storage.Head("image/webp", 2000));
+        when(r2.head("media/bbbbbbbbbb")).thenReturn(new R2Storage.Head("video/mp4", 3_000_000));
+        when(r2.head("media/cccccccccc")).thenReturn(new R2Storage.Head("text/html", 50));
+
+        mvc.perform(post("/api/admin/media/restore-from-r2")).andExpect(status().isUnauthorized());
+        MvcResult r = mvc.perform(post("/api/admin/media/restore-from-r2").header("Authorization", "Bearer " + adminToken()))
+                .andExpect(status().isOk()).andReturn();
+        assertEquals(2, json.readTree(r.getResponse().getContentAsString()).get("restored").asInt());
+        assertEquals(3, media.count());
+
+        MediaAsset photo = media.findAll().stream().filter(a -> "aaaaaaaaaa".equals(a.getChecksum())).findFirst().orElseThrow();
+        assertEquals(MediaAsset.Kind.IMAGE, photo.getKind());
+        assertEquals("image/webp", photo.getContentType());
+        assertEquals("media/aaaaaaaaaa", photo.getStorageKey());
+        MediaAsset video = media.findAll().stream().filter(a -> "bbbbbbbbbb".equals(a.getChecksum())).findFirst().orElseThrow();
+        assertEquals(MediaAsset.Kind.VIDEO, video.getKind());
+
+        assertEquals(0, mediaService.restoreFromR2(), "running it again adds nothing");
+
+        // "Remove unused" must never delete a restored file, even an old one nothing uses yet; other unused files still go.
+        jdbc.update("update media_assets set created_at = ?", java.time.LocalDateTime.now().minusDays(2));
+        mediaService.deleteUnused();
+        assertTrue(media.existsById(photo.getId()));
+        assertTrue(media.existsById(video.getId()));
+        assertFalse(media.existsById(existing.getId()));
+        verify(r2, never()).delete("media/aaaaaaaaaa");
+        verify(r2).delete("media/1111111111");
     }
 
     @Test

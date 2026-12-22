@@ -175,6 +175,8 @@ public class MediaService {
         long freed = 0;
         for (MediaAssetRepository.Meta a : media.findAllByOrderByIdDesc()) {
             if (uses.containsKey(url(a.getId(), a.getChecksum()))) continue;
+            // Files restored from R2 may be the only copy of an old saree photo; only the owner deletes them, one by one.
+            if (a.getName() != null && a.getName().startsWith(RESTORED_PREFIX)) continue;
             if (a.getCreatedAt() == null || a.getCreatedAt().isAfter(recent)) continue;
             try {
                 Long id = a.getId();
@@ -248,7 +250,54 @@ public class MediaService {
     public void moveDatabaseFilesToR2OnStartup() {
         moveDatabaseFilesToR2();
         moveProductPhotosToR2();
+        try {
+            restoreFromR2();
+        } catch (RuntimeException e) {
+            log.warn("Could not restore the media library from R2 yet: {}", e.getMessage());
+        }
     }
+
+    /** Library names given to files found in R2 without a database row; "remove unused" never deletes these. */
+    static final String RESTORED_PREFIX = "Restored ";
+    private static final Pattern R2_FILE_KEY = Pattern.compile("^media/([a-f0-9]{10})$");
+
+    /**
+     * Lists every photo and video in R2 that has no library row (for example after the database was replaced) and
+     * adds a row for it, so the owner can pick the old files again without uploading them. Card-sized copies
+     * (media/...-w640) are not files of their own and are skipped. Safe to run any number of times.
+     */
+    public int restoreFromR2() {
+        if (!r2.enabled()) return 0;
+        int restored = 0;
+        for (R2Storage.Item item : r2.list("media/")) {
+            var m = R2_FILE_KEY.matcher(item.key());
+            if (!m.matches() || media.existsByStorageKey(item.key())) continue;
+            R2Storage.Head head = r2.head(item.key());
+            String type = head == null ? "" : head.contentType().toLowerCase(java.util.Locale.ROOT).split(";")[0].trim();
+            if (!ALLOWED_TYPES.contains(type)) {
+                log.warn("Not restoring {}: unexpected type '{}'", item.key(), type);
+                continue;
+            }
+            MediaAsset a = new MediaAsset();
+            MediaAsset.Kind kind = type.startsWith("video/") ? MediaAsset.Kind.VIDEO : MediaAsset.Kind.IMAGE;
+            a.setName(RESTORED_PREFIX + (kind == MediaAsset.Kind.VIDEO ? "video " : "photo ") + m.group(1));
+            a.setContentType(type);
+            a.setKind(kind);
+            a.setSizeBytes(head.size() > 0 ? head.size() : item.size());
+            a.setChecksum(m.group(1));
+            a.setStorageKey(item.key());
+            media.save(a);
+            restored++;
+        }
+        if (restored > 0) {
+            log.info("Restored {} file(s) from R2 into the media library", restored);
+            audit.record("MEDIA_RESTORED", "MediaAsset", null, restored + " file(s) found in R2 added back to the library");
+        }
+        return restored;
+    }
+
+    private static final java.util.Set<String> ALLOWED_TYPES =
+            java.util.Set.of("image/jpeg", "image/png", "image/gif", "image/webp", "video/mp4", "video/webm");
 
     private static final Pattern INLINE_PHOTO = Pattern.compile("(?s)^data:image/(?:png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$");
 
