@@ -138,8 +138,12 @@ class ShopperFeaturesIntegrationTest extends IntegrationTestSupport {
         JsonNode metro = body(mvc.perform(get("/api/store/delivery").param("pincode", "560001")).andExpect(status().isOk()));
         assertTrue(metro.get("serviceable").asBoolean());
         assertEquals("metro", metro.get("zone").asText());
-        assertEquals(LocalDate.now().plusDays(1 + 3).toString(), metro.get("earliest").asText(), "one dispatch day plus 3 days in transit");
-        assertTrue(metro.get("message").asText().startsWith("Estimated delivery"));
+        assertEquals(metro.get("latest").asText(), metro.get("earliest").asText(), "one promised date, not a range");
+        assertTrue(metro.get("message").asText().startsWith("Estimated delivery by "), metro.toString());
+        String inFiveDays = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).plusDays(5).toString();
+        assertEquals(inFiveDays, metro.get("latest").asText());
+        assertEquals(inFiveDays, body(mvc.perform(get("/api/store/delivery").param("pincode", "516001"))).get("latest").asText());
+        assertEquals(5, body(mvc.perform(get("/api/store/info"))).get("deliveryDays").asInt());
 
         assertEquals("remote", body(mvc.perform(get("/api/store/delivery").param("pincode", "190001"))).get("zone").asText());
         assertEquals("standard", body(mvc.perform(get("/api/store/delivery").param("pincode", "624001"))).get("zone").asText());

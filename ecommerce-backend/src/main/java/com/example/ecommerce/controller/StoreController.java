@@ -47,7 +47,8 @@ public class StoreController {
             BigDecimal defaultGstPercent,
             FirebasePhoneVerifier.WebConfig phoneLogin,
             LoginOptions login,
-            boolean emailConfirmations) {
+            boolean emailConfirmations,
+            int deliveryDays) {
     }
 
     /** Which quick sign-in buttons the storefront shows; all values are public. */
@@ -122,6 +123,9 @@ public class StoreController {
     @Autowired
     private com.example.ecommerce.service.MailService mailService;
 
+    @Autowired
+    private com.example.ecommerce.service.DeliveryService delivery;
+
     /** Read on every page; kept in memory and cleared when a coupon (the welcome offer) changes. */
     @GetMapping("/info")
     public ResponseEntity<StoreInfo> info() {
@@ -133,7 +137,7 @@ public class StoreController {
                         blankToNull(gaId), analytics.metaPixelId(), welcomeOffer(), defaultGstPercent,
                         phoneVerifier.webConfig(),
                         new LoginOptions(googleVerifier.clientId(), truecaller.webConfig(), whatsappOtp.enabled()),
-                        mailService.configured())));
+                        mailService.configured(), delivery.usualDays())));
     }
 
     /** Opt-in sign-up. The response is identical for new and existing subscribers. */

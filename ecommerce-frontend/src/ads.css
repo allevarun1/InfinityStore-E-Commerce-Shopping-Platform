@@ -6,6 +6,10 @@
 .key-specs { margin: 0 0 14px; }
 .key-specs div { grid-template-columns: 7.5rem 1fr; padding: 8px 0; }
 
+/* Under Buy now: one tidy block of equal buttons instead of rows of different widths. */
+.pdp-more { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.pdp-more .btn { margin: 0; width: 100%; justify-content: center; }
+
 .ck-guest { margin: 0 0 12px; color: var(--ink-2); font-size: 0.92rem; }
 .pay-page { max-width: 960px; margin: 0 auto; padding: 0 var(--gutter); display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
 .pay-page h1 { font-size: 1.7rem; margin: 0 0 8px; }
@@ -25,6 +29,8 @@
   .pay-page { grid-template-columns: minmax(0, 1fr); }
   .pay-actions .btn { flex: 1 1 100%; min-height: 50px; }
   /* Buy bar: price, Buy now, WhatsApp. The floating chat button would repeat it, and the cookie question sits above it. */
+  .pdp-more .add-btn { grid-column: 1 / -1; }
+  .pdp-more .wa-ask { display: none; } /* it is in the bar below */
   .mobile-buy { gap: 8px; }
   .mobile-buy-price { flex: none; }
   .mobile-buy-price small { display: block; font-size: 0.7rem; color: var(--muted); white-space: nowrap; }

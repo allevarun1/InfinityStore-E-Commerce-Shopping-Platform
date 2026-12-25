@@ -42,18 +42,18 @@ public class DeliveryService {
             @Value("${app.delivery.remote-prefixes:18,19,74,78,79,90}") String remote,
             @Value("${app.delivery.blocked-prefixes:}") String blocked,
             @Value("${app.delivery.no-cod-prefixes:}") String noCod,
-            @Value("${app.delivery.metro-days:3-5}") String metroDays,
-            @Value("${app.delivery.remote-days:8-12}") String remoteDays,
-            @Value("${app.delivery.default-days:5-8}") String defaultDays,
-            @Value("${app.delivery.dispatch-days:1}") int dispatchDays,
+            @Value("${app.delivery.metro-days:5}") String metroDays,
+            @Value("${app.delivery.remote-days:9-13}") String remoteDays,
+            @Value("${app.delivery.default-days:5}") String defaultDays,
+            @Value("${app.delivery.dispatch-days:0}") int dispatchDays,
             @Value("${app.automation.zone:Asia/Kolkata}") String zone) {
         this.metro = split(metro);
         this.remote = split(remote);
         this.blocked = split(blocked);
         this.noCod = split(noCod);
-        this.metroDays = range(metroDays, 3, 5);
-        this.remoteDays = range(remoteDays, 8, 12);
-        this.defaultDays = range(defaultDays, 5, 8);
+        this.metroDays = range(metroDays, 5, 5);
+        this.remoteDays = range(remoteDays, 9, 13);
+        this.defaultDays = range(defaultDays, 5, 5);
         this.dispatchDays = Math.max(0, dispatchDays);
         this.zone = ZoneId.of(zone);
     }
@@ -76,11 +76,18 @@ public class DeliveryService {
         LocalDate to = today.plusDays(dispatchDays + days[1]);
         boolean cod = codOffered() && !noCod.contains(prefix);
         return new Estimate(pin, true, cod, zoneName, days[0], days[1], from, to,
-                "Estimated delivery " + from.getDayOfWeek().getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)
-                        + " " + from.getDayOfMonth() + " " + from.getMonth().getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)
-                        + " to " + to.getDayOfWeek().getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)
-                        + " " + to.getDayOfMonth() + " " + to.getMonth().getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH)
+                "Estimated delivery " + (from.equals(to) ? "by " + day(to) : day(from) + " to " + day(to))
                         + (cod || !codOffered() ? "" : ". Cash on delivery is not available here."));
+    }
+
+    /** Days from order to delivery for most of India, as the saree page says it. */
+    public int usualDays() {
+        return dispatchDays + defaultDays[1];
+    }
+
+    /** "Wed 30 Dec". */
+    private static String day(LocalDate d) {
+        return d.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.ENGLISH));
     }
 
     private static List<String> split(String v) {

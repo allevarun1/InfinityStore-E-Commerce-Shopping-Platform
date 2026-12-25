@@ -68,7 +68,7 @@ await page.type('#pin-p', '560001');
 await page.click('.delivery .btn');
 await page.waitForSelector('.delivery-msg.ok', { timeout: 5000 }).catch(() => {});
 const eta = await page.$eval('.delivery-msg', e => e.innerText).catch(() => '');
-ok('PIN check gives an estimated delivery range', /Estimated delivery .* to /.test(eta), eta.replace(/\s+/g, ' '));
+ok('PIN check gives an estimated delivery date', /Estimated delivery by /.test(eta), eta.replace(/\s+/g, ' '));
 await page.type('#pin-p', '', {});
 await page.$eval('#pin-p', e => { e.value = ''; });
 await page.click('#pin-p'); await page.keyboard.type('12345'); await page.click('.delivery .btn');

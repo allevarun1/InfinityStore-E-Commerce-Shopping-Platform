@@ -34,7 +34,7 @@ export function WhatsAppAsk({ product, short = false }) {
   return (
     <a className={`btn btn-outline ${short ? 'mobile-buy-wa' : 'wa-ask'}`} target="_blank" rel="noopener noreferrer"
       href={whatsappLink(info.whatsappNumber, productMessage(product, window.location.origin))}>
-      <i className="bi bi-whatsapp" aria-hidden="true"></i> {short ? 'WhatsApp' : 'Ask about this saree on WhatsApp'}
+      <i className="bi bi-whatsapp" aria-hidden="true"></i> {short ? 'WhatsApp' : 'Ask on WhatsApp'}
     </a>
   );
 }

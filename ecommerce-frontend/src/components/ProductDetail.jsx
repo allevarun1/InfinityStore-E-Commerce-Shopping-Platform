@@ -17,7 +17,7 @@ import { NotifyMe } from './NotifyMe';
 import { ColourSwatches } from './ColourSwatches';
 import { WatchButton } from './Videos';
 import { DeliveryCheck, OfferStrip, DemandLine } from './Shopper';
-import { freeShippingFrom, codOffered, deliveryCharge, NO_RETURNS_SHORT } from '../lib/policy';
+import { freeShippingFrom, codOffered, deliveryCharge, REPLACE_PROMISE } from '../lib/policy';
 
 // Search engines that run JavaScript read this to show price and availability in results.
 function setProductMeta(p) {
@@ -150,7 +150,7 @@ export function ProductDetail() {
 
   const stockClass = soldOut ? 'out' : product.stockQuantity < LOW_STOCK ? 'low' : '';
   const stockText = soldOut ? 'Sold out' : product.stockQuantity < LOW_STOCK
-    ? `In stock — only ${product.stockQuantity} left` : 'In stock, ready to ship';
+    ? `In stock — only ${product.stockQuantity} left` : info?.deliveryDays ? 'In stock' : 'In stock, ready to ship';
 
   return (
     <div className="pdp">
@@ -204,7 +204,7 @@ export function ProductDetail() {
             </div>
           )}
 
-          <p className={`stock-line ${stockClass}`}><span className="dot" aria-hidden="true"></span>{stockText}</p>
+          <p className={`stock-line ${stockClass}`}><span className="dot" aria-hidden="true"></span>{stockText}{!soldOut && info?.deliveryDays ? ` · arrives in about ${info.deliveryDays} days` : ''}</p>
 
           {specs.length > 0 && (
             <dl className="specs key-specs" aria-label="Saree details">
@@ -214,7 +214,7 @@ export function ProductDetail() {
 
           {!soldOut && <DeliveryCheck />}
 
-          <p className="policy-note"><i className="bi bi-info-circle" aria-hidden="true"></i><span>{NO_RETURNS_SHORT} <Link to="/shipping#returns">Details</Link></span></p>
+          <p className="policy-note"><i className="bi bi-shield-check" aria-hidden="true"></i><span>{REPLACE_PROMISE} <Link to="/shipping#returns">Details</Link></span></p>
 
           {isAdmin() ? (
             <Link className="btn btn-primary" to={`/admin?editId=${product.id}`}>Manage in admin</Link>
@@ -233,23 +233,21 @@ export function ProductDetail() {
                   <i className="bi bi-lightning-charge" aria-hidden="true"></i> {soldOut ? 'Sold out' : busy ? 'Please wait…' : 'Buy now'}
                 </button>
               </div>
-              <div className="buy-row">
+              <div className="pdp-more">
                 {!soldOut && (
-                  <button type="button" className="btn btn-outline" disabled={busy} onClick={() => add(false)}>
+                  <button type="button" className="btn btn-outline add-btn" disabled={busy} onClick={() => add(false)}>
                     <i className="bi bi-bag" aria-hidden="true"></i> Add to cart
                   </button>
                 )}
                 <button type="button" className="btn btn-outline" aria-pressed={isWished(product.id)} onClick={() => toggleWish(product)}>
-                  <i className={`bi ${isWished(product.id) ? 'bi-heart-fill' : 'bi-heart'}`} aria-hidden="true"></i> {isWished(product.id) ? 'Saved to wishlist' : 'Save to wishlist'}
+                  <i className={`bi ${isWished(product.id) ? 'bi-heart-fill' : 'bi-heart'}`} aria-hidden="true"></i> {isWished(product.id) ? 'Saved' : 'Save'}<span className="sr-only"> to wishlist</span>
                 </button>
-              </div>
-              {soldOut && <NotifyMe product={product} />}
-              <div className="pdp-actions-row">
                 <WhatsAppAsk product={product} />
                 <button type="button" className="btn btn-outline share-btn" onClick={share}>
                   <i className="bi bi-share" aria-hidden="true"></i> Share
                 </button>
               </div>
+              {soldOut && <NotifyMe product={product} />}
             </>
           )}
 
@@ -257,12 +255,10 @@ export function ProductDetail() {
 
           {info && (
             <ul className="facts">
-              <li><i className="bi bi-truck" aria-hidden="true"></i>
-                <span>{!freeShippingFrom(info)
-                  ? `Delivery ${inrCompact(info.shippingFee)} per order.`
-                  : activePrice(product) > freeShippingFrom(info)
+              {freeShippingFrom(info) && <li><i className="bi bi-truck" aria-hidden="true"></i>
+                <span>{activePrice(product) > freeShippingFrom(info)
                     ? 'Ships free with this item.'
-                    : `Free shipping on orders above ${inrCompact(freeShippingFrom(info))}; otherwise ${inrCompact(info.shippingFee)}.`}</span></li>
+                    : `Free shipping on orders above ${inrCompact(freeShippingFrom(info))}; otherwise ${inrCompact(info.shippingFee)}.`}</span></li>}
               {codOffered(info)
                 ? <li><i className="bi bi-cash-coin" aria-hidden="true"></i><span>Cash on delivery available.</span></li>
                 : <li><i className="bi bi-shield-lock" aria-hidden="true"></i><span>Secure online payment: UPI, cards, netbanking.</span></li>}
@@ -277,14 +273,14 @@ export function ProductDetail() {
               </details>
             )}
             <details>
-              <summary>Shipping &amp; no-returns policy</summary>
+              <summary>Shipping &amp; returns</summary>
               <div className="acc-body">
                 <ul>
                   {info && (freeShippingFrom(info)
                     ? <li>Free shipping above {inrCompact(freeShippingFrom(info))}; otherwise {inrCompact(info.shippingFee)}.</li>
                     : <li>Delivery {inrCompact(info.shippingFee)} per order.</li>)}
                   {codOffered(info) && <li>Cash on delivery available.</li>}
-                  <li>{NO_RETURNS_SHORT} <Link to="/shipping#returns">Read the full policy</Link>.</li>
+                  <li>{REPLACE_PROMISE} <Link to="/shipping#returns">Read the full policy</Link>.</li>
                 </ul>
               </div>
             </details>
