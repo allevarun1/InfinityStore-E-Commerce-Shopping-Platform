@@ -10,7 +10,7 @@ import { preloadCheckout } from '../lib/razorpay';
 import { currentAttribution } from '../lib/attribution';
 import { guestCart } from '../lib/guestCart';
 import { inr, imageSrc } from '../lib/format';
-import { REPLACE_PROMISE } from '../lib/policy';
+import { NO_RETURNS_SHORT } from '../lib/policy';
 
 const INDIAN_STATES = [
   'Andaman and Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh', 'Chhattisgarh',
@@ -110,7 +110,7 @@ export function Checkout() {
   const [saved, setSaved] = useState([]);
   const [chosen, setChosen] = useState(null); // id of the saved address in use, or null for the form
   const [locating, setLocating] = useState(false);
-  // The customer confirms the returns policy before paying.
+  // Every sale is final, so the customer confirms it before paying.
   const [agreed, setAgreed] = useState(false);
   const [agreeNeeded, setAgreeNeeded] = useState(false);
   const agreeBox = useRef(null);
@@ -297,7 +297,7 @@ export function Checkout() {
       setAgreeNeeded(true);
       agreeBox.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       agreeBox.current?.focus();
-      toast.error('Please tick the box to confirm the returns policy');
+      toast.error('Please tick the box to confirm that all sales are final');
       return;
     }
     setIsSubmitting(true);
@@ -524,14 +524,14 @@ export function Checkout() {
           <label className={`policy-accept ${agreeNeeded && !agreed ? 'need' : ''}`}>
             <input type="checkbox" ref={agreeBox} checked={agreed} onChange={e => { setAgreed(e.target.checked); setAgreeNeeded(false); }}
               aria-describedby="ck-final-sale" aria-invalid={agreeNeeded && !agreed} />
-            <span id="ck-final-sale">I understand that a <strong>damaged or wrong saree is replaced</strong> when I send an unboxing video within 24 hours of delivery, and that there are no other returns, exchanges or refunds. <Link to="/shipping#returns" target="_blank">Read the policy</Link></span>
+            <span id="ck-final-sale">I understand that <strong>all sales are final</strong>: no returns, no exchanges and no refunds once I pay. <Link to="/shipping#returns" target="_blank">Read the policy</Link></span>
           </label>
           <button type="submit" className="btn btn-primary ck-place" disabled={isSubmitting || !canPay}>
             {isSubmitting ? (paymentMethod === 'ONLINE' ? 'Opening payment…' : 'Placing order…') : `${paymentMethod === 'ONLINE' ? 'Pay' : 'Place order'} · ${inr(quote.total)}`}
           </button>
           <ul className="ck-trust">
             <li><i className="bi bi-shield-check" aria-hidden="true"></i> Prices and stock are confirmed by our server when you order</li>
-            <li><i className="bi bi-info-circle" aria-hidden="true"></i> {REPLACE_PROMISE}</li>
+            <li><i className="bi bi-info-circle" aria-hidden="true"></i> {NO_RETURNS_SHORT}</li>
           </ul>
         </aside>
 

@@ -15,13 +15,12 @@ export const deliveryCharge = (info, amount) => {
 /** True when customers can pay cash to the courier. */
 export const codOffered = (info) => !!info?.cashOnDelivery;
 
-/** What the shop promises when something goes wrong. Shown on saree pages, checkout and the policy page. */
-export const REPLACE_PROMISE = 'Damaged or wrong saree? Send us an unboxing video within 24 hours of delivery and we’ll replace it.';
-export const RETURNS_POINTS = [
-  REPLACE_PROMISE,
-  'Please start recording before you open the parcel, and send us the video on WhatsApp with your order number.',
-  'We do not take returns, exchanges or give refunds for any other reason, such as a change of mind. This applies to every saree, including sale and coupon prices.',
-  'Please check the photos, colour, fabric and price before you pay. Message us before ordering if you have any question.',
+/** The shop's sale policy for every saree: once an order is paid it is final. Shown on saree pages, checkout and the policy page. */
+export const NO_RETURNS_SHORT = 'All sales are final: no returns, no exchanges and no refunds once your order is paid.';
+export const NO_RETURNS_POINTS = [
+  'All sales are final. Once an order is paid, we do not accept returns or exchanges, and we do not give refunds.',
+  'This applies to every saree in our shop, including sale and coupon prices.',
+  'Please check the photos, colour, fabric and price carefully before you pay. Message us before ordering if you have any question.',
   'Handwoven sarees may show small variations in weave or colour. These are marks of craftsmanship, not defects.',
   'You can cancel an order only while it is still waiting for payment.',
 ];

@@ -171,7 +171,7 @@ public class ShopAssistantService {
             return info("You can follow any order with just the order number and the mobile number you gave at checkout, no sign-in needed. If something looks wrong, message us and we'll check right away.", f, "track", "/track", "Track my order", true);
         }
         if (has(t, "return", "exchange", "refund", "replace")) {
-            return info("If your saree arrives damaged or it's the wrong one, send us an unboxing video within 24 hours of delivery and we'll replace it. We don't take returns for other reasons.", f, "returns", "/shipping", "Shipping & returns", true);
+            return info("All sales are final: no returns, exchanges or refunds once an order is paid. The full policy is on the Shipping & returns page. If something is wrong with your parcel, please message us.", f, "returns", "/shipping", "Shipping & returns", true);
         }
         if (has(t, "blouse", "length", "metre", "meter", "size")) {
             return info("Each saree's page lists its length and whether a blouse piece is included. Ask me for an occasion or fabric and I'll show you options.", f, "size", null, null, false);

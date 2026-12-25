@@ -17,7 +17,7 @@ import { NotifyMe } from './NotifyMe';
 import { ColourSwatches } from './ColourSwatches';
 import { WatchButton } from './Videos';
 import { DeliveryCheck, OfferStrip, DemandLine } from './Shopper';
-import { freeShippingFrom, codOffered, deliveryCharge, REPLACE_PROMISE } from '../lib/policy';
+import { freeShippingFrom, codOffered, deliveryCharge, NO_RETURNS_SHORT } from '../lib/policy';
 
 // Search engines that run JavaScript read this to show price and availability in results.
 function setProductMeta(p) {
@@ -214,7 +214,7 @@ export function ProductDetail() {
 
           {!soldOut && <DeliveryCheck />}
 
-          <p className="policy-note"><i className="bi bi-shield-check" aria-hidden="true"></i><span>{REPLACE_PROMISE} <Link to="/shipping#returns">Details</Link></span></p>
+          <p className="policy-note"><i className="bi bi-info-circle" aria-hidden="true"></i><span>{NO_RETURNS_SHORT} <Link to="/shipping#returns">Details</Link></span></p>
 
           {isAdmin() ? (
             <Link className="btn btn-primary" to={`/admin?editId=${product.id}`}>Manage in admin</Link>
@@ -273,14 +273,14 @@ export function ProductDetail() {
               </details>
             )}
             <details>
-              <summary>Shipping &amp; returns</summary>
+              <summary>Shipping &amp; no-returns policy</summary>
               <div className="acc-body">
                 <ul>
                   {info && (freeShippingFrom(info)
                     ? <li>Free shipping above {inrCompact(freeShippingFrom(info))}; otherwise {inrCompact(info.shippingFee)}.</li>
                     : <li>Delivery {inrCompact(info.shippingFee)} per order.</li>)}
                   {codOffered(info) && <li>Cash on delivery available.</li>}
-                  <li>{REPLACE_PROMISE} <Link to="/shipping#returns">Read the full policy</Link>.</li>
+                  <li>{NO_RETURNS_SHORT} <Link to="/shipping#returns">Read the full policy</Link>.</li>
                 </ul>
               </div>
             </details>
