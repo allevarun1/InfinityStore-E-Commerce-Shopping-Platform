@@ -11,7 +11,7 @@ import { Cart } from './components/Cart';
 import { NotFound } from './components/NotFound';
 import { WhatsAppFab, Newsletter, ConsentBanner } from './components/Growth';
 import { PromoPopup } from './components/PromoPopup';
-import { pageView, installWhatsAppTracking } from './lib/analytics';
+import { pageView } from './lib/analytics';
 import { SearchBox, CategoryNav, BottomNav } from './components/Navigation';
 import { MiniCart } from './components/MiniCart';
 import { AuthShell, ScrollChrome } from './components/Shell';
@@ -49,7 +49,6 @@ import './banner.css';
 import './home2.css';
 import './policy.css';
 import './phone.css';
-import './ads.css';
 import './icons/bi-subset.css';
 
 // Rarely-first pages load on demand, so the home page ships a much smaller script.
@@ -62,7 +61,6 @@ const Admin = lazy(() => import('./components/Admin').then(m => ({ default: m.Ad
 const StaticPage = lazy(() => import('./components/StaticPage').then(m => ({ default: m.StaticPage })));
 const ResetPassword = lazy(() => import('./components/ResetPassword').then(m => ({ default: m.ResetPassword })));
 const OrderSuccess = lazy(() => import('./components/OrderViews').then(m => ({ default: m.OrderSuccess })));
-const OrderPayment = lazy(() => import('./components/OrderPayment').then(m => ({ default: m.OrderPayment })));
 const TrackOrder = lazy(() => import('./components/TrackOrder').then(m => ({ default: m.TrackOrder })));
 const PersonalShopping = lazy(() => import('./components/PersonalShopping').then(m => ({ default: m.PersonalShopping })));
 import { Loader } from './components/Loader';
@@ -234,7 +232,6 @@ function ScrollToTop() {
     void main.offsetWidth; // restart the animation on every route change
     main.classList.add('page-enter');
   }, [pathname]);
-  useEffect(() => installWhatsAppTracking(), []);
   useEffect(() => installRipples(), []);
   useEffect(() => installSpotlight(), []);
   return null;
@@ -262,12 +259,6 @@ function CartRoute() {
   return isLoggedIn() ? <ProtectedRoute role="USER"><Cart /></ProtectedRoute> : <Cart />;
 }
 
-/** Visitors check out as guests: name, mobile number and address are enough. */
-function CheckoutRoute() {
-  const { isLoggedIn } = useAuth();
-  return isLoggedIn() ? <ProtectedRoute role="USER"><Checkout /></ProtectedRoute> : <Checkout />;
-}
-
 export default function App() {
   return (
     <AuthProvider>
@@ -289,8 +280,7 @@ export default function App() {
                 <Route path="/reset-password" element={<AuthShell><ResetPassword /></AuthShell>} />
                 <Route path="/cart" element={<CartRoute />} />
                 <Route path="/wishlist" element={<ProtectedRoute role="USER"><Wishlist /></ProtectedRoute>} />
-                <Route path="/checkout" element={<CheckoutRoute />} />
-                <Route path="/order/payment/:id" element={<ProtectedRoute role="USER"><OrderPayment /></ProtectedRoute>} />
+                <Route path="/checkout" element={<ProtectedRoute role="USER"><Checkout /></ProtectedRoute>} />
                 <Route path="/orders" element={<ProtectedRoute role="USER"><Orders /></ProtectedRoute>} />
                 <Route path="/order/success" element={<ProtectedRoute role="USER"><OrderSuccess /></ProtectedRoute>} />
                 <Route path="/refer" element={<ProtectedRoute role="USER"><Refer /></ProtectedRoute>} />

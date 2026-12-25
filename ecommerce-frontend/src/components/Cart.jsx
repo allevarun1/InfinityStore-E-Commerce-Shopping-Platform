@@ -95,7 +95,7 @@ function ServerCart() {
             return (
               <li className="cart-line" key={item.id} aria-busy={busy}>
                 <Link to={`/products/${item.product.id}`} tabIndex={-1} aria-hidden="true">
-                  <img src={imageSrc(item.product.imageUrl, { thumb: true })} alt="" loading="lazy" />
+                  <img src={imageSrc(item.product.imageUrl)} alt="" loading="lazy" />
                 </Link>
                 <div>
                   <h3><Link to={`/products/${item.product.id}`}>{item.product.name}</Link></h3>

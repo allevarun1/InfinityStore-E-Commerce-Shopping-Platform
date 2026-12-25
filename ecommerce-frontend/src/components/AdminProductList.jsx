@@ -15,7 +15,7 @@ function nextSteps(p) {
   }
 }
 
-const FILTERS = [['ALL', 'All'], ['PUBLISHED', 'Published'], ['DRAFT', 'Drafts'], ['REVIEW', 'In review'], ['STOCK', 'Needs stock'], ['DETAILS', 'Missing details']];
+const FILTERS = [['ALL', 'All'], ['PUBLISHED', 'Published'], ['DRAFT', 'Drafts'], ['REVIEW', 'In review'], ['STOCK', 'Needs stock']];
 
 /** Every saree as a card, with search and quick filters. */
 export function AdminProductList({ products, onStep, onEdit, onStock, onDelete, colourFor, setColourFor, onAddColour, onStudio, onNew, onShare }) {
@@ -29,7 +29,6 @@ export function AdminProductList({ products, onStep, onEdit, onStock, onDelete, 
     if (filter === 'DRAFT') return p.status === 'DRAFT';
     if (filter === 'REVIEW') return p.status === 'READY_FOR_REVIEW' || p.status === 'APPROVED';
     if (filter === 'STOCK') return p.stockQuantity <= 3;
-    if (filter === 'DETAILS') return p.missingDetails?.length > 0;
     return true;
   }), [products, q, filter]);
 
@@ -66,8 +65,6 @@ export function AdminProductList({ products, onStep, onEdit, onStock, onDelete, 
                   {' '}· {inr(p.deal && p.dealPrice ? p.dealPrice : p.price, { decimals: 0 })}
                   {p.marginPercent != null && <> · Margin {p.marginPercent}%</>}
                 </p>
-                {p.hiddenFromShop && <p className="admin-warn">Hidden from the shop: the price is the ₹99,999 placeholder and nothing is in stock. Set the real price and stock to show it.</p>}
-                {p.missingDetails?.length > 0 && <p className="admin-hint">Not filled in, so customers don’t see: {p.missingDetails.join(', ')}</p>}
                 {p.status !== 'PUBLISHED' && p.readinessIssues?.length > 0 && <p className="admin-warn">To publish: {p.readinessIssues.join('; ')}</p>}
               </div>
               <div className="admin-row-actions">

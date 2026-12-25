@@ -17,7 +17,6 @@ import { AdminCatalogue } from './AdminCatalogue';
 import { AdminVideos } from './AdminVideos';
 import { AdminTestimonials } from './AdminTestimonials';
 import { AdminInsights } from './AdminInsights';
-import { AdminSales } from './AdminSales';
 import { AdminDashboard } from './AdminDashboard';
 import { AdminProductList } from './AdminProductList';
 import { AdminProductEditor } from './AdminProductEditor';
@@ -37,7 +36,7 @@ const NAV = [
   { group: 'Home', items: [['autopilot', 'bi-speedometer2', 'Today']] },
   { group: 'Catalogue', items: [['products', 'bi-box-seam', 'Sarees'], ['management', 'bi-plus-circle', 'Add a saree'], ['studio', 'bi-stars', 'Photo & video studio'], ['media', 'bi-images', 'Media library'], ['catalogue', 'bi-file-earmark-spreadsheet', 'Bulk & feeds']] },
   { group: 'Sales', items: [['orders', 'bi-receipt', 'Orders'], ['coupons', 'bi-tag', 'Coupons & offers'], ['popups', 'bi-megaphone', 'Offer pop-ups'], ['delivery', 'bi-truck', 'Delivery charges']] },
-  { group: 'Grow', items: [['videos', 'bi-camera-video', 'Videos & quotes'], ['leads', 'bi-person-lines-fill', 'Leads'], ['sales', 'bi-cash-coin', 'Ads & sales report'], ['insights', 'bi-graph-up-arrow', 'Insights']] },
+  { group: 'Grow', items: [['videos', 'bi-camera-video', 'Videos & quotes'], ['leads', 'bi-person-lines-fill', 'Leads'], ['insights', 'bi-graph-up-arrow', 'Insights']] },
   { group: 'People', items: [['users', 'bi-people', 'Customers']] },
 ];
 const TITLES = Object.fromEntries(NAV.flatMap(g => g.items.map(([k, , l]) => [k, l])));
@@ -45,7 +44,7 @@ const TITLES = Object.fromEntries(NAV.flatMap(g => g.items.map(([k, , l]) => [k,
 const ORDER_FILTERS = [['ALL', 'All'], ['PENDING', 'New'], ['CONFIRMED', 'To ship'], ['SHIPPED', 'On the way'], ['DELIVERED', 'Delivered'], ['CANCELLED', 'Cancelled']];
 
 const ADMIN_TABS = ['autopilot', 'catalogue', 'coupons', 'delivery', 'insights', 'leads', 'management', 'media', 'orders', 'popups',
-  'products', 'sales', 'studio', 'users', 'videos'];
+  'products', 'studio', 'users', 'videos'];
 
 export function Admin() {
   const [searchParams] = useSearchParams();
@@ -105,7 +104,7 @@ export function Admin() {
   const saveProduct = (e, publish = false) => {
     e.preventDefault();
     const numeric = (v) => (v === '' || v === undefined || v === null ? null : Number(v));
-    const { previewImage, previewGallery, readinessIssues, hiddenFromShop, missingDetails, marginPercent, category: _c, categoryName, ...rest } = product; // eslint-disable-line no-unused-vars
+    const { previewImage, previewGallery, readinessIssues, marginPercent, category: _c, categoryName, ...rest } = product; // eslint-disable-line no-unused-vars
     const payload = {
       ...rest,
       categoryId: Number(product.categoryId),
@@ -113,11 +112,8 @@ export function Admin() {
       dealPrice: product.deal ? numeric(product.dealPrice) : null,
       stockQuantity: numeric(product.stockQuantity),
       costPrice: numeric(product.costPrice),
-      fabric: (product.fabric || '').trim() || null,
-      lengthMeters: numeric(product.lengthMeters),
-      blouseIncluded: product.blouseIncluded ?? null,
       // Removed from the form: cleared so old values no longer show to shoppers. No GST: the price is final.
-      weave: null, occasion: null, region: null, gstPercent: null,
+      fabric: null, weave: null, occasion: null, region: null, lengthMeters: null, blouseIncluded: null, gstPercent: null,
       status: !product.id && publish ? 'PUBLISHED' : 'DRAFT',
     };
     ApiService.saveProduct(payload)
@@ -294,8 +290,6 @@ export function Admin() {
         {currentTab === 'studio' && <AdminStudio products={products} initial={studioPhoto} initialProductId={studioProductId} onUseOnProduct={useOnProduct} onVideosChanged={() => {}} />}
         {currentTab === 'media' && <AdminMedia onStudio={(a) => { setStudioPhoto(a); go('studio'); }} />}
         {currentTab === 'popups' && <AdminPopups />}
-
-        {currentTab === 'sales' && <AdminSales />}
 
         {currentTab === 'insights' && (
           <div className="tab-content">

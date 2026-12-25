@@ -16,8 +16,8 @@ import { ProductGallery } from './Gallery';
 import { NotifyMe } from './NotifyMe';
 import { ColourSwatches } from './ColourSwatches';
 import { WatchButton } from './Videos';
-import { DeliveryCheck, OfferStrip, DemandLine } from './Shopper';
-import { freeShippingFrom, codOffered, deliveryCharge, NO_RETURNS_SHORT } from '../lib/policy';
+import { DeliveryCheck, OfferStrip, PriceBreakup, DemandLine } from './Shopper';
+import { freeShippingFrom, codOffered, NO_RETURNS_SHORT } from '../lib/policy';
 
 // Search engines that run JavaScript read this to show price and availability in results.
 function setProductMeta(p) {
@@ -137,20 +137,13 @@ export function ProductDetail() {
 
   const copyCode = () => navigator.clipboard?.writeText(info.welcomeOffer.code).then(() => toast.info('Code copied')).catch(() => {});
 
-  // Only what the shop has really filled in; empty details are listed for the owner in admin instead.
   const specs = [
-    ['Fabric', product.fabric],
-    ['Length', Number(product.lengthMeters) > 0 && `${Number(product.lengthMeters).toFixed(2)} metres`],
-    ['Blouse piece', product.blouseIncluded == null ? null : product.blouseIncluded ? 'Included' : 'Not included'],
     ['Care', product.careInstructions],
   ].filter(([, v]) => v);
-  const units = Math.max(1, qty);
-  const sareeTotal = activePrice(product) * units;
-  const delivery = info ? deliveryCharge(info, sareeTotal) : null;
 
   const stockClass = soldOut ? 'out' : product.stockQuantity < LOW_STOCK ? 'low' : '';
   const stockText = soldOut ? 'Sold out' : product.stockQuantity < LOW_STOCK
-    ? `In stock — only ${product.stockQuantity} left` : info?.deliveryDays ? 'In stock' : 'In stock, ready to ship';
+    ? `In stock — only ${product.stockQuantity} left` : 'In stock, ready to ship';
 
   return (
     <div className="pdp">
@@ -187,13 +180,7 @@ export function ProductDetail() {
                 </>
               )}
             </div>
-            {delivery == null || soldOut ? <small>Final price, no tax added.</small> : (
-              <dl className="pay-now" aria-label="What you pay">
-                {units > 1 && <div><dt>{units} sarees</dt><dd>{inrCompact(sareeTotal)}</dd></div>}
-                <div><dt>Delivery</dt><dd>{delivery === 0 ? 'Free' : `+ ${inrCompact(delivery)}`}</dd></div>
-                <div className="sum"><dt>Total payable</dt><dd>{inrCompact(sareeTotal + delivery)}</dd></div>
-              </dl>
-            )}
+            <small>Final price, no tax added. Delivery is shown before you pay.</small>
           </div>
 
           {info?.welcomeOffer && (!info.welcomeOffer.productIds?.length || info.welcomeOffer.productIds.includes(product.id)) && (
@@ -204,15 +191,7 @@ export function ProductDetail() {
             </div>
           )}
 
-          <p className={`stock-line ${stockClass}`}><span className="dot" aria-hidden="true"></span>{stockText}{!soldOut && info?.deliveryDays ? ` · arrives in about ${info.deliveryDays} days` : ''}</p>
-
-          {specs.length > 0 && (
-            <dl className="specs key-specs" aria-label="Saree details">
-              {specs.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-            </dl>
-          )}
-
-          {!soldOut && <DeliveryCheck />}
+          <p className={`stock-line ${stockClass}`}><span className="dot" aria-hidden="true"></span>{stockText}</p>
 
           <p className="policy-note"><i className="bi bi-info-circle" aria-hidden="true"></i><span>{NO_RETURNS_SHORT} <Link to="/shipping#returns">Details</Link></span></p>
 
@@ -233,32 +212,38 @@ export function ProductDetail() {
                   <i className="bi bi-lightning-charge" aria-hidden="true"></i> {soldOut ? 'Sold out' : busy ? 'Please wait…' : 'Buy now'}
                 </button>
               </div>
-              <div className="pdp-more">
+              <div className="buy-row">
                 {!soldOut && (
-                  <button type="button" className="btn btn-outline add-btn" disabled={busy} onClick={() => add(false)}>
+                  <button type="button" className="btn btn-outline" disabled={busy} onClick={() => add(false)}>
                     <i className="bi bi-bag" aria-hidden="true"></i> Add to cart
                   </button>
                 )}
                 <button type="button" className="btn btn-outline" aria-pressed={isWished(product.id)} onClick={() => toggleWish(product)}>
-                  <i className={`bi ${isWished(product.id) ? 'bi-heart-fill' : 'bi-heart'}`} aria-hidden="true"></i> {isWished(product.id) ? 'Saved' : 'Save'}<span className="sr-only"> to wishlist</span>
+                  <i className={`bi ${isWished(product.id) ? 'bi-heart-fill' : 'bi-heart'}`} aria-hidden="true"></i> {isWished(product.id) ? 'Saved to wishlist' : 'Save to wishlist'}
                 </button>
+              </div>
+              {soldOut && <NotifyMe product={product} />}
+              <div className="pdp-actions-row">
                 <WhatsAppAsk product={product} />
                 <button type="button" className="btn btn-outline share-btn" onClick={share}>
                   <i className="bi bi-share" aria-hidden="true"></i> Share
                 </button>
               </div>
-              {soldOut && <NotifyMe product={product} />}
             </>
           )}
 
+          {!soldOut && <DeliveryCheck />}
           <OfferStrip />
+          <PriceBreakup product={product} />
 
           {info && (
             <ul className="facts">
-              {freeShippingFrom(info) && <li><i className="bi bi-truck" aria-hidden="true"></i>
-                <span>{activePrice(product) > freeShippingFrom(info)
+              <li><i className="bi bi-truck" aria-hidden="true"></i>
+                <span>{!freeShippingFrom(info)
+                  ? `Delivery ${inrCompact(info.shippingFee)} per order.`
+                  : activePrice(product) > freeShippingFrom(info)
                     ? 'Ships free with this item.'
-                    : `Free shipping on orders above ${inrCompact(freeShippingFrom(info))}; otherwise ${inrCompact(info.shippingFee)}.`}</span></li>}
+                    : `Free shipping on orders above ${inrCompact(freeShippingFrom(info))}; otherwise ${inrCompact(info.shippingFee)}.`}</span></li>
               {codOffered(info)
                 ? <li><i className="bi bi-cash-coin" aria-hidden="true"></i><span>Cash on delivery available.</span></li>
                 : <li><i className="bi bi-shield-lock" aria-hidden="true"></i><span>Secure online payment: UPI, cards, netbanking.</span></li>}
@@ -266,12 +251,19 @@ export function ProductDetail() {
           )}
 
           <div className="acc">
-            {product.description && (
-              <details open>
-                <summary>Details</summary>
-                <div className="acc-body"><p>{product.description}</p></div>
-              </details>
-            )}
+            <details open>
+              <summary>Details</summary>
+              <div className="acc-body">
+                {product.description && <p>{product.description}</p>}
+                {specs.length > 0 && (
+                  <dl className="specs">
+                    {specs.map(([label, value]) => (
+                      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                    ))}
+                  </dl>
+                )}
+              </div>
+            </details>
             <details>
               <summary>Shipping &amp; no-returns policy</summary>
               <div className="acc-body">
@@ -300,14 +292,16 @@ export function ProductDetail() {
 
       {!isAdmin() && !soldOut && (
         <div className="mobile-buy">
-          <div className="mobile-buy-price">
-            <div className="price-now">{inrCompact(sareeTotal)}</div>
-            {delivery != null && <small>{delivery === 0 ? 'Free delivery' : `+ ${inrCompact(delivery)} delivery`}</small>}
+          <div>
+            <div className="price-now">{inrCompact(activePrice(product))}</div>
+            {onDeal && <div className="price-was" style={{ fontSize: '0.8rem' }}>{inrCompact(product.price)}</div>}
           </div>
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => add(true)}>
             {busy ? 'Please wait…' : 'Buy now'}
           </button>
-          <WhatsAppAsk product={product} short />
+          <button type="button" className="btn btn-outline mobile-buy-cart" disabled={busy} onClick={() => add(false)} aria-label="Add to cart">
+            <i className="bi bi-bag-plus" aria-hidden="true"></i>
+          </button>
         </div>
       )}
     </div>
