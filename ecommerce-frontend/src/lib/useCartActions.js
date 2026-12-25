@@ -41,10 +41,7 @@ export function useCartActions() {
     }
   };
 
-  const goToCheckout = () => {
-    if (isLoggedIn()) navigate('/checkout');
-    else navigate('/login', { state: { from: { pathname: '/checkout' } } });
-  };
+  const goToCheckout = () => navigate('/checkout'); // visitors check out as guests
 
   return { addToCart, goToCheckout };
 }

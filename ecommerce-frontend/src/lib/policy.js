@@ -6,6 +6,12 @@ export const freeShippingFrom = (info) => {
   return t > 0 ? t : null;
 };
 
+/** Delivery for an order of this amount, as the server will charge it (free only strictly above the threshold). */
+export const deliveryCharge = (info, amount) => {
+  const free = freeShippingFrom(info);
+  return free && amount > free ? 0 : Number(info?.shippingFee || 0);
+};
+
 /** True when customers can pay cash to the courier. */
 export const codOffered = (info) => !!info?.cashOnDelivery;
 

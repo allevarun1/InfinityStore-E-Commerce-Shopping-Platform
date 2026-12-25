@@ -1,11 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiService } from '../services/api';
 import { useToast } from '../contexts/ToastContext';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth, cartMerged } from '../contexts/AuthContext';
+import { useStore } from '../contexts/StoreContext';
 import { Loader } from './Loader';
 import { track } from '../lib/analytics';
-import { payForOrder, PaymentDismissed, preloadCheckout } from '../lib/razorpay';
+import { preloadCheckout } from '../lib/razorpay';
+import { currentAttribution } from '../lib/attribution';
+import { guestCart } from '../lib/guestCart';
 import { inr, imageSrc } from '../lib/format';
 import { NO_RETURNS_SHORT } from '../lib/policy';
 
@@ -87,7 +90,9 @@ const composeAddress = (a) =>
     .filter(Boolean).join('\n');
 
 export function Checkout() {
-  const { currentUser } = useAuth();
+  const { currentUser, isLoggedIn, startGuestSession } = useAuth();
+  const guest = !isLoggedIn();
+  const { info } = useStore();
   const [addr, setAddr] = useState(BLANK);
   const [paymentMethod, setPaymentMethod] = useState('COD');
   const [quote, setQuote] = useState(null);
@@ -109,20 +114,49 @@ export function Checkout() {
   const [agreed, setAgreed] = useState(false);
   const [agreeNeeded, setAgreeNeeded] = useState(false);
   const agreeBox = useRef(null);
-  // One key per checkout attempt: a double click or retry can never create two orders.
-  const idempotencyKey = useRef(newKey());
+  // One key per checkout attempt: a double click or retry can never create two orders. Changed details are a new attempt.
+  const attempt = useRef({ details: '', key: '' });
+  const placed = useRef(false);
+  // Guests are asked for the city and state only when the PIN code does not tell us.
+  const [askArea, setAskArea] = useState(false);
   const toast = useToast();
   const navigate = useNavigate();
 
+  const getQuote = useCallback((code) => (guest ? ApiService.guestQuote(guestCart.items(), code) : ApiService.cartQuote(code)), [guest]);
+
+  // Guests: the price of the browser cart. Sarees that have since left the shop are taken out of it first.
   useEffect(() => {
+    if (!guest || placed.current) return;
+    document.title = 'Checkout | Rekha Shopping Mall';
+    if (!guestCart.count()) { setLoading(false); return; }
+    ApiService.guestQuote(guestCart.items())
+      .catch(async (err) => {
+        if (err.response?.status !== 400) throw err;
+        await Promise.all(guestCart.items().map(i => ApiService.product(i.productId)
+          .catch(e => { if (e.response?.status === 404) guestCart.remove(i.productId); })));
+        return guestCart.count() ? ApiService.guestQuote(guestCart.items()) : null;
+      })
+      .then(q => { setQuote(q); track.beginCheckout(q); })
+      .catch(() => toast.error('Failed to load checkout details'))
+      .finally(() => setLoading(false));
+  }, [guest, toast]);
+
+  useEffect(() => {
+    if (!guest || !info) return;
+    setOptions({ cashOnDelivery: info.cashOnDelivery, online: info.onlinePayment, testMode: info.paymentTestMode });
+    if (!info.cashOnDelivery) setPaymentMethod('ONLINE');
+  }, [guest, info]);
+
+  useEffect(() => {
+    if (guest || placed.current) return;
     document.title = 'Checkout | Rekha Shopping Mall';
     setLoading(true);
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(addressKey(currentUser)) || 'null'); } catch { saved = null; }
     const name = [currentUser?.firstName, currentUser?.lastName].filter(Boolean).join(' ');
     setAddr({ ...BLANK, fullName: name, ...(saved || {}) });
-    Promise.all([ApiService.cartQuote(), ApiService.paymentOptions(), ApiService.profile().catch(() => null),
-      ApiService.addresses().catch(() => [])])
+    cartMerged().then(() => Promise.all([ApiService.cartQuote(), ApiService.paymentOptions(), ApiService.profile().catch(() => null),
+      ApiService.addresses().catch(() => [])]))
       .then(([q, o, profile, book]) => {
         setQuote(q);
         setOptions(o);
@@ -141,7 +175,7 @@ export function Checkout() {
       })
       .catch(() => toast.error('Failed to load checkout details'))
       .finally(() => setLoading(false));
-  }, [toast, currentUser]);
+  }, [guest, toast, currentUser]);
 
   const set = (key) => (e) => {
     let value = key === 'phone' || key === 'pincode' ? e.target.value.replace(/\D/g, '') : e.target.value;
@@ -150,21 +184,28 @@ export function Checkout() {
     if (errors[key]) setErrors(prev => ({ ...prev, [key]: '' }));
   };
 
-  // PIN code -> city and state, from India Post's public directory. Only fills empty fields; failures are silent.
+  // PIN code -> city and state, from India Post's public directory. It fills empty fields and what an earlier PIN code
+  // filled in, never what the customer typed. If it does not answer, guests are asked for the city and state.
+  const fromPin = useRef({ city: '', state: '' });
   useEffect(() => {
     if (!/^[1-9]\d{5}$/.test(addr.pincode)) { setPinHint(''); return undefined; }
-    const ctl = new AbortController();
-    fetch(`https://api.postalpincode.in/pincode/${addr.pincode}`, { signal: ctl.signal })
-      .then(r => r.json())
+    let current = true;
+    const fill = (city, state) => {
+      const before = fromPin.current;
+      fromPin.current = { city, state };
+      setAddr(a => ({ ...a, city: !a.city || a.city === before.city ? city : a.city, state: !a.state || a.state === before.state ? state : a.state }));
+    };
+    getJson(`https://api.postalpincode.in/pincode/${addr.pincode}`)
       .then(([res]) => {
+        if (!current) return;
         const po = res?.Status === 'Success' ? res.PostOffice?.[0] : null;
-        if (!po) { setPinHint(''); return; }
-        const state = INDIAN_STATES.find(s => s.toLowerCase() === String(po.State).toLowerCase()) || '';
-        setAddr(a => ({ ...a, city: a.city || po.District || '', state: a.state || state }));
-        setPinHint(`${po.District}, ${po.State}`);
+        const state = matchState(po?.State);
+        fill(po?.District || '', state);
+        setPinHint(po ? `${po.District}, ${po.State}` : '');
+        if (!po?.District || !state) setAskArea(true);
       })
-      .catch(() => {});
-    return () => ctl.abort();
+      .catch(() => { if (current) { fill('', ''); setPinHint(''); setAskArea(true); } });
+    return () => { current = false; };
   }, [addr.pincode]);
 
   const fillFromLocation = () => {
@@ -207,7 +248,7 @@ export function Checkout() {
     const code = couponInput.trim();
     if (!code) return;
     setCouponBusy(true);
-    ApiService.cartQuote(code)
+    getQuote(code)
       .then(q => {
         setQuote(q);
         setCoupon(q.couponCode || '');
@@ -220,7 +261,7 @@ export function Checkout() {
   const removeCoupon = () => {
     setCoupon('');
     setCouponInput('');
-    ApiService.cartQuote().then(setQuote).catch(() => {});
+    getQuote().then(setQuote).catch(() => {});
   };
 
   const validate = () => {
@@ -233,6 +274,7 @@ export function Checkout() {
     if (!addr.state) e.state = 'Choose the state';
     if (composeAddress(addr).length > 500) e.line2 = 'Address is too long';
     setErrors(e);
+    if (e.city || e.state) setAskArea(true);
     const first = Object.keys(e)[0];
     if (!first) return true;
     if (chosen) setChosen(null); // show the form so the problem can be fixed
@@ -265,37 +307,38 @@ export function Checkout() {
       paymentMethod,
       couponCode: coupon || undefined,
       expectedTotal: quote?.total,
+      attribution: currentAttribution(),
     };
-    ApiService.checkout(payload, idempotencyKey.current)
+    if (guest) Object.assign(payload, { fullName: addr.fullName.trim(), items: guestCart.items() });
+    const details = JSON.stringify(payload);
+    if (attempt.current.details !== details) attempt.current = { details, key: newKey() };
+    const send = guest
+      ? ApiService.guestCheckout(payload, attempt.current.key).then(({ session, order }) => {
+        placed.current = true;
+        startGuestSession(session); // so this browser can pay for the order and see it later
+        return order;
+      })
+      : ApiService.checkout(payload, attempt.current.key);
+    send
       .then((order) => {
+        placed.current = true;
         // Saved to the account, so it is offered again on any phone or computer.
         if (remember) ApiService.saveAddress({ ...addr, line2: addr.line2.trim() || undefined }).catch(() => {});
         try { localStorage.removeItem(addressKey(currentUser)); } catch { /* storage unavailable */ }
         if (order.paymentMethod === 'ONLINE' && order.paymentStatus === 'PENDING') {
-          // The order (and its stock) is held while the customer pays in Razorpay's window.
-          return payForOrder(order, { name: addr.fullName, email: currentUser?.email, phone: addr.phone })
-            .then((paid) => {
-              track.purchase(paid);
-              navigate('/order/success', { state: { order: paid } });
-            })
-            .catch((err) => {
-              if (err instanceof PaymentDismissed) {
-                toast.info('Payment not completed. Your order is saved: tap "Pay now" in your orders within 45 minutes.');
-              } else {
-                toast.error(err.response?.data?.message || err.message || 'Payment failed. You can try again from your orders.');
-              }
-              navigate('/orders');
-            });
+          // The order (and its stock) is held while the customer pays. Paying happens on the order's own page, so a
+          // phone that reloads after the UPI app comes back to the right place.
+          navigate(`/order/payment/${order.id}`, { replace: true, state: { order, pay: true } });
+          return;
         }
-        track.purchase(order);
         navigate('/order/success', { state: { order } });
       })
       .catch(err => {
         toast.error(err.response?.data?.message || 'Checkout failed');
         // Prices, stock or shipping may have changed: show the customer the current totals.
-        ApiService.cartQuote(coupon || undefined).then(setQuote).catch(() => {
+        getQuote(coupon || undefined).then(setQuote).catch(() => {
           setCoupon('');
-          ApiService.cartQuote().then(setQuote).catch(() => {});
+          getQuote().then(setQuote).catch(() => {});
         });
         setIsSubmitting(false);
       });
@@ -321,7 +364,8 @@ export function Checkout() {
         aria-describedby={errors[key] ? `ck-${key}-err` : undefined} className={errors[key] ? 'input-invalid' : ''}
         {...props.input} />
       {errors[key] && <span className="field-error" id={`ck-${key}-err`} role="alert">{errors[key]}</span>}
-      {key === 'pincode' && pinHint && !errors.pincode && <span className="ck-hint"><i className="bi bi-geo-alt" aria-hidden="true"></i> {pinHint}</span>}
+      {key === 'pincode' && pinHint && !errors.pincode && <span className="ck-hint"><i className="bi bi-geo-alt" aria-hidden="true"></i> {pinHint}
+        {guest && !askArea && <> · <button type="button" className="text-link" onClick={() => setAskArea(true)}>Change</button></>}</span>}
     </div>
   );
 
@@ -337,6 +381,9 @@ export function Checkout() {
         <div className="ck-main">
           <section className="ck-card" aria-labelledby="ck-addr-title">
             <h2 id="ck-addr-title"><span className="ck-num">1</span> Delivery address</h2>
+            {guest && (
+              <p className="ck-guest">No account needed. Have one? <Link to="/login" state={{ from: { pathname: '/checkout' } }}>Sign in</Link></p>
+            )}
             {saved.length > 0 && (
               <div className="ck-saved" role="radiogroup" aria-label="Saved addresses">
                 {saved.map(s => (
@@ -370,8 +417,8 @@ export function Checkout() {
               {field('line1', 'House no., building, street', { wide: true, input: { autoComplete: 'address-line1', maxLength: 160 } })}
               {field('line2', 'Area, landmark', { wide: true, optional: true, input: { autoComplete: 'address-line2', maxLength: 160 } })}
               {field('pincode', 'PIN code', { input: { autoComplete: 'postal-code', inputMode: 'numeric', maxLength: 6 } })}
-              {field('city', 'City / district', { input: { autoComplete: 'address-level2', maxLength: 60 } })}
-              <div className="ck-field wide">
+              {(!guest || askArea) && field('city', 'City / district', { input: { autoComplete: 'address-level2', maxLength: 60 } })}
+              {(!guest || askArea) && <div className="ck-field wide">
                 <label htmlFor="ck-state">State</label>
                 <select id="ck-state" value={addr.state} onChange={set('state')} autoComplete="address-level1"
                   aria-invalid={!!errors.state} className={errors.state ? 'input-invalid' : ''}>
@@ -379,7 +426,7 @@ export function Checkout() {
                   {INDIAN_STATES.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
                 {errors.state && <span className="field-error" role="alert">{errors.state}</span>}
-              </div>
+              </div>}
             </div>
             <label className="ck-check">
               <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} />
@@ -438,8 +485,8 @@ export function Checkout() {
           <h2 id="ck-sum-title">Order summary</h2>
           <ul className="ck-lines">
             {quote.lines.map(line => (
-              <li key={line.cartItemId}>
-                <span className="ck-thumb"><img src={imageSrc(line.imageUrl)} alt="" width="56" height="70" /><b>{line.quantity}</b></span>
+              <li key={line.productId}>
+                <span className="ck-thumb"><img src={imageSrc(line.imageUrl, { thumb: true })} alt="" width="56" height="70" /><b>{line.quantity}</b></span>
                 <span className="ck-name">{line.name}</span>
                 <span>{inr(line.lineNet)}</span>
               </li>
@@ -479,7 +526,7 @@ export function Checkout() {
               aria-describedby="ck-final-sale" aria-invalid={agreeNeeded && !agreed} />
             <span id="ck-final-sale">I understand that <strong>all sales are final</strong>: no returns, no exchanges and no refunds once I pay. <Link to="/shipping#returns" target="_blank">Read the policy</Link></span>
           </label>
-                    <button type="submit" className="btn btn-primary ck-place" disabled={isSubmitting || !canPay}>
+          <button type="submit" className="btn btn-primary ck-place" disabled={isSubmitting || !canPay}>
             {isSubmitting ? (paymentMethod === 'ONLINE' ? 'Opening payment…' : 'Placing order…') : `${paymentMethod === 'ONLINE' ? 'Pay' : 'Place order'} · ${inr(quote.total)}`}
           </button>
           <ul className="ck-trust">

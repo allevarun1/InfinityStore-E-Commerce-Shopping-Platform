@@ -6,9 +6,10 @@ import { useToast } from '../contexts/ToastContext';
 import { getConsent, setConsent, analyticsConfigured, track } from '../lib/analytics';
 import { ProductCard } from './ProductCard';
 import { useCartActions } from '../lib/useCartActions';
+import { productMessage, whatsappLink } from '../lib/whatsapp';
+import { attributionConsentChanged } from '../lib/attribution';
 
-export const whatsappLink = (number, text) =>
-  `https://wa.me/${number}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+export { whatsappLink };
 
 /** Floating chat button; the main assisted-sales channel for sarees. Hidden until a number is configured. */
 export function WhatsAppFab() {
@@ -27,14 +28,13 @@ export function WhatsAppFab() {
 }
 
 /** "Ask about this saree" link with the product name and page pre-filled. */
-export function WhatsAppAsk({ product }) {
+export function WhatsAppAsk({ product, short = false }) {
   const { info } = useStore();
   if (!info?.whatsappNumber) return null;
-  const text = `Hi Rekha Shopping Mall, I'm interested in "${product.name}" ${window.location.href}`;
   return (
-    <a className="btn btn-outline wa-ask" target="_blank" rel="noopener noreferrer"
-      href={whatsappLink(info.whatsappNumber, text)}>
-      <i className="bi bi-whatsapp" aria-hidden="true"></i> Ask about this saree on WhatsApp
+    <a className={`btn btn-outline ${short ? 'mobile-buy-wa' : 'wa-ask'}`} target="_blank" rel="noopener noreferrer"
+      href={whatsappLink(info.whatsappNumber, productMessage(product, window.location.origin))}>
+      <i className="bi bi-whatsapp" aria-hidden="true"></i> {short ? 'WhatsApp' : 'Ask on WhatsApp'}
     </a>
   );
 }
@@ -93,7 +93,7 @@ export function ConsentBanner() {
   const [choice, setChoice] = useState(getConsent());
   useEffect(() => { setChoice(getConsent()); }, [info]);
   if (!info || !analyticsConfigured() || choice) return null;
-  const decide = (value) => { setConsent(value); setChoice(value); };
+  const decide = (value) => { setConsent(value); attributionConsentChanged(value); setChoice(value); };
   return (
     <div className="consent" role="dialog" aria-label="Cookie preferences">
       <p>We use cookies for analytics and to measure our advertising, so we can improve the store. Essential cookies are always on.

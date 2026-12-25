@@ -18,6 +18,10 @@ const whenIdle = (fn) => (window.requestIdleCallback ? window.requestIdleCallbac
 
 const AuthContext = createContext(null);
 
+// Checkout waits for this, so a shopper who has just signed in never sees an empty cart.
+let merging = Promise.resolve();
+export const cartMerged = () => merging;
+
 /** Moves items a visitor added before signing in into their server cart. Failures never block sign-in. */
 async function mergeGuestCart(user) {
   const items = guestCart.items();
@@ -60,8 +64,16 @@ export function AuthProvider({ children }) {
     localStorage.setItem('infinity_user', JSON.stringify(response));
     setCurrentUser(response);
     // Carry the guest basket over in the background: the shopper should not wait for it to reach the sign-in result.
-    mergeGuestCart(response).catch(() => {});
+    merging = mergeGuestCart(response).catch(() => {});
     return response;
+  };
+
+  /** After a guest order: this browser may pay for it and see it. The browser cart is what was just ordered. */
+  const startGuestSession = (session) => {
+    localStorage.setItem('infinity_token', session.token || session.accessToken);
+    localStorage.setItem('infinity_user', JSON.stringify(session));
+    guestCart.clear();
+    setCurrentUser(session);
   };
 
   const login = async (username, password) => {
@@ -134,6 +146,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={{
       currentUser,
+      startGuestSession,
       login,
       loginWithPhone,
       loginWithGoogle,

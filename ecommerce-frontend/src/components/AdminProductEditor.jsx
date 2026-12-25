@@ -22,6 +22,10 @@ function checklist(p) {
     ],
     better: [
       ['Three or more photos', photos >= 3],
+      ['Fabric', !!(p.fabric || '').trim()],
+      ['Length', Number(p.lengthMeters) > 0],
+      ['Blouse piece: yes or no', p.blouseIncluded != null],
+      ['Care instructions', !!(p.careInstructions || '').trim()],
       ['A deal price lower than the price (if on deal)', !p.deal || (Number(p.dealPrice) > 0 && Number(p.dealPrice) < Number(p.price))],
     ],
   };
@@ -150,6 +154,19 @@ export function AdminProductEditor({ product, setProduct, categories, onSave, on
           <legend>Saree details (optional, shown to customers)</legend>
           <div className="field-group"><label htmlFor="sku">SKU (your own code)</label>
             <input id="sku" maxLength={40} placeholder="KAN-RED-01" value={product.sku || ''} onChange={(e) => setProduct({ ...product, sku: e.target.value.replace(/[^A-Za-z0-9._-]/g, '') })} /></div>
+          <div className="admin-two">
+            <div className="field-group"><label htmlFor="fabric">Fabric</label>
+              <input id="fabric" maxLength={60} value={product.fabric || ''} onChange={set('fabric')} /></div>
+            <div className="field-group"><label htmlFor="length">Length (metres)</label>
+              <input id="length" type="number" step="0.01" min="0" max="20" inputMode="decimal" value={product.lengthMeters ?? ''} onChange={set('lengthMeters')} /></div>
+          </div>
+          <div className="field-group"><label htmlFor="blouse">Blouse piece</label>
+            <select id="blouse" value={product.blouseIncluded == null ? '' : String(product.blouseIncluded)}
+              onChange={(e) => setProduct({ ...product, blouseIncluded: e.target.value === '' ? null : e.target.value === 'true' })}>
+              <option value="">Not said (hidden)</option>
+              <option value="true">Included</option>
+              <option value="false">Not included</option>
+            </select></div>
           <div className="field-group"><label htmlFor="care">Care instructions</label>
             <input id="care" maxLength="500" placeholder="Dry clean only" value={product.careInstructions || ''} onChange={set('careInstructions')} /></div>
         </fieldset>

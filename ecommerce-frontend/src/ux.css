@@ -167,7 +167,6 @@ body.no-scroll { overflow: hidden; }
 .acc .acc-body { padding: 0 2px 18px; animation: fade 0.3s ease; }
 .acc .acc-body ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 .share-btn { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; }
-.pdp-actions-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
 /* ---------- Toasts: bottom centre, clear of the header and the bottom tab bar ---------- */
 .toast-stack { top: auto !important; right: auto !important; bottom: 24px !important; left: 50% !important; transform: translateX(-50%); align-items: center; width: min(92vw, 420px); }

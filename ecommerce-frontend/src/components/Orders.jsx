@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ApiService } from '../services/api';
 import { Loader } from './Loader';
 import { EmptyState } from './EmptyState';
@@ -6,8 +7,7 @@ import { useToast } from '../contexts/ToastContext';
 import { useStore } from '../contexts/StoreContext';
 import { OrderTimeline, OrderItems, OrderTotals } from './OrderViews';
 import { inr } from '../lib/format';
-import { useAuth } from '../contexts/AuthContext';
-import { payForOrder, PaymentDismissed } from '../lib/razorpay';
+import { settlePurchases } from '../lib/analytics';
 
 const dateFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -17,32 +17,17 @@ export function Orders() {
   const [failed, setFailed] = useState(false);
   const [cancelling, setCancelling] = useState(null);
   const [confirming, setConfirming] = useState(null);
-  const [paying, setPaying] = useState(null);
-  const { currentUser } = useAuth();
+  const navigate = useNavigate();
   const toast = useToast();
   const { info } = useStore();
 
   useEffect(() => {
     document.title = 'Your orders | Rekha Shopping Mall';
     ApiService.orders()
-      .then(setOrders)
+      .then((list) => { setOrders(list); settlePurchases(list); })
       .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, []);
-
-  const pay = (order) => {
-    setPaying(order.id);
-    const name = [currentUser?.firstName, currentUser?.lastName].filter(Boolean).join(' ');
-    payForOrder(order, { name, email: currentUser?.email, phone: order.phoneNumber })
-      .then((paid) => {
-        setOrders(list => list.map(o => (o.id === paid.id ? paid : o)));
-        toast.success('Payment received. Thank you!');
-      })
-      .catch((err) => {
-        if (!(err instanceof PaymentDismissed)) toast.error(err.response?.data?.message || err.message || 'Payment failed');
-      })
-      .finally(() => setPaying(null));
-  };
 
   const cancel = (order) => {
     setCancelling(order.id);
@@ -109,8 +94,8 @@ export function Orders() {
 
                 <footer className="order-actions">
                   {awaitingPayment && (
-                    <button type="button" className="btn btn-primary" onClick={() => pay(order)} disabled={paying === order.id}>
-                      <i className="bi bi-credit-card" aria-hidden="true"></i> {paying === order.id ? 'Opening payment…' : `Pay now · ${inr(order.totalPrice)}`}
+                    <button type="button" className="btn btn-primary" onClick={() => navigate(`/order/payment/${order.id}`, { state: { order, pay: true } })}>
+                      <i className="bi bi-credit-card" aria-hidden="true"></i> Pay now · {inr(order.totalPrice)}
                     </button>
                   )}
                   {info?.whatsappNumber && (
