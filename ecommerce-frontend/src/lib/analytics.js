@@ -57,7 +57,9 @@ function start() {
     window.dataLayer = window.dataLayer || [];
     window.gtag = function gtag() { window.dataLayer.push(arguments); };
     window.gtag('js', new Date());
-    window.gtag('config', ids.ga, { send_page_view: false, page_location: pageLocation() });
+    // The address is set, not configured: one given in config would override the address of every later page.
+    window.gtag('set', { page_location: pageLocation() });
+    window.gtag('config', ids.ga, { send_page_view: false });
     const s = document.createElement('script');
     s.async = true;
     s.src = `https://www.googletagmanager.com/gtag/js?id=${ids.ga}`;
@@ -72,6 +74,7 @@ function start() {
     }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
     /* eslint-enable */
     window.fbq.disablePushState = true; // we send page views ourselves; Meta's own would count each page twice
+    window.fbq.allowDuplicatePageViews = true; // otherwise Meta keeps only the first page view of a visit
     window.fbq('set', 'autoConfig', false, ids.meta); // no automatic reading of buttons and form fields
     window.fbq('init', ids.meta);
   }
@@ -81,11 +84,12 @@ function start() {
   events.forEach(send => send());
 }
 
-/** Sends now, or keeps the event until the visitor answers the cookie question. */
+/** Sends now, or keeps the event until the visitor answers the cookie question. The event gets the page it happened on. */
 function send(event) {
   if (isPrivate(window.location.pathname) || getConsent() === 'no') return;
-  if (started && getConsent() === 'yes') event();
-  else if (waiting.length < 20) waiting.push(event);
+  const page_location = pageLocation();
+  if (started && getConsent() === 'yes') event(page_location);
+  else if (waiting.length < 20) waiting.push(() => event(page_location));
 }
 
 export function pageView() {
@@ -128,30 +132,30 @@ export function settlePurchases(orders) {
 export const track = {
   viewItem(p) {
     const it = item(p);
-    send(() => {
-      window.gtag?.('event', 'view_item', { currency: 'INR', value: it.price, items: [it] });
+    send((page_location) => {
+      window.gtag?.('event', 'view_item', { page_location, currency: 'INR', value: it.price, items: [it] });
       window.fbq?.('track', 'ViewContent', { content_ids: [String(p.id)], content_type: 'product', value: it.price, currency: 'INR' });
     });
   },
   addToCart(p, quantity = 1) {
     const it = item(p, quantity);
-    send(() => {
-      window.gtag?.('event', 'add_to_cart', { currency: 'INR', value: it.price * quantity, items: [it] });
+    send((page_location) => {
+      window.gtag?.('event', 'add_to_cart', { page_location, currency: 'INR', value: it.price * quantity, items: [it] });
       window.fbq?.('track', 'AddToCart', { content_ids: [String(p.id)], content_type: 'product', value: it.price * quantity, currency: 'INR' });
     });
   },
   beginCheckout(quote) {
     if (!quote?.lines?.length) return;
     const value = Number(quote.total);
-    send(() => {
-      window.gtag?.('event', 'begin_checkout', { currency: 'INR', value });
+    send((page_location) => {
+      window.gtag?.('event', 'begin_checkout', { page_location, currency: 'INR', value });
       window.fbq?.('track', 'InitiateCheckout', { value, currency: 'INR', content_ids: quote.lines.map(l => String(l.productId)), content_type: 'product' });
     });
   },
   /** One sale per order number, only for an order the server says is really paid. */
   purchase(order) {
     if (!order?.trackingNumber || order.testPayment || order.paymentStatus !== 'PAID') return;
-    send(() => {
+    send((page_location) => {
       const sent = stored(SENT_KEY, []);
       if (sent.includes(order.trackingNumber)) return;
       store(SENT_KEY, [...sent, order.trackingNumber].slice(-100));
@@ -159,7 +163,7 @@ export const track = {
       const value = Number(order.totalPrice);
       const lines = (order.orderItems || []).filter(i => i.product?.id);
       window.gtag?.('event', 'purchase', {
-        transaction_id: order.trackingNumber, currency: 'INR', value,
+        page_location, transaction_id: order.trackingNumber, currency: 'INR', value,
         tax: Number(order.taxAmount || 0), shipping: Number(order.shippingAmount || 0),
         items: lines.map(i => ({ item_id: String(i.product.id), item_name: i.product.name, price: Number(i.price), quantity: i.quantity })),
       });
@@ -169,14 +173,13 @@ export const track = {
     });
   },
   subscribe() {
-    send(() => {
-      window.gtag?.('event', 'generate_lead');
+    send((page_location) => {
+      window.gtag?.('event', 'generate_lead', { page_location });
       window.fbq?.('track', 'Lead');
     });
   },
   whatsappClick(productId) {
-    const page_location = pageLocation();
-    send(() => {
+    send((page_location) => {
       window.gtag?.('event', 'whatsapp_click', { page_location, ...(productId ? { item_id: String(productId) } : {}) });
       window.fbq?.('track', 'Contact', { page_location, ...(productId ? { content_ids: [String(productId)], content_type: 'product' } : {}) });
     });

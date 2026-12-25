@@ -105,6 +105,32 @@ test('each page is viewed once, and Meta\'s own history tracking is off', async 
   assert.equal(named('page_view').length, 2);
 });
 
+test('Meta is told to count every page, not only the first', async () => {
+  const a = await browser({ storage: YES });
+  a.configure(INFO);
+  assert.equal(window.fbq.allowDuplicatePageViews, true, 'without this fbevents.js drops every PageView after the first');
+});
+
+test('every Google event carries the page it happened on', async () => {
+  const a = await browser({ url: 'https://shop.test/?utm_source=meta', storage: YES });
+  a.configure(INFO);
+  const config = window.dataLayer.find(c => c[0] === 'config');
+  assert.equal(config[2].page_location, undefined, 'an address in config would override every later one');
+  go('/products/42'); a.pageView();
+  const p = { id: 42, name: 'Pattu saree', price: 899 };
+  a.track.viewItem(p); a.track.addToCart(p); a.track.beginCheckout({ total: 998, lines: [{ productId: 42 }] }); a.track.purchase(order()); a.track.subscribe();
+  for (const n of ['page_view', 'view_item', 'add_to_cart', 'begin_checkout', 'purchase', 'generate_lead']) {
+    assert.equal(named(n).at(-1).data.page_location, 'https://shop.test/products/42', n);
+  }
+
+  const b = await browser({ url: 'https://shop.test/products/42' });
+  b.configure(INFO);
+  b.track.viewItem(p);
+  go('/cart');
+  b.setConsent('yes');
+  assert.equal(named('view_item')[0].data.page_location, 'https://shop.test/products/42', 'an event that waited for consent keeps its own page');
+});
+
 test('campaign tags stay in the page address, codes and emails do not', async () => {
   const a = await browser({ url: 'https://shop.test/products/42?utm_source=meta&fbclid=abc&token=secret&email=a%40b.c', storage: YES });
   a.configure(INFO);
