@@ -101,7 +101,7 @@ public class AuthController {
  * Customers who sign in stay signed in for 30 days. The owner stays signed in until they sign out themselves: the
  * token lasts a year and every visit renews it, so in practice it never runs out. A password change still ends it.
  */
-    static final long CUSTOMER_SESSION_MS = 30L * 24 * 60 * 60 * 1000;
+    static final long CUSTOMER_SESSION_MS = com.example.ecommerce.security.CustomerSessions.SESSION_MS;
     static final long ADMIN_SESSION_MS = 365L * 24 * 60 * 60 * 1000;
 
     private static long sessionMs(java.util.Collection<? extends org.springframework.security.core.GrantedAuthority> roles) {
@@ -149,10 +149,11 @@ public class AuthController {
     public record TruecallerStatus(String status, JwtResponse session) {
     }
 
+    @Autowired
+    com.example.ecommerce.security.CustomerSessions sessions;
+
     private JwtResponse customerSession(UserDetailsImpl details) {
-        String jwt = jwtUtils.generateJwtToken(
-                new UsernamePasswordAuthenticationToken(details, null, details.getAuthorities()), sessionMs(details.getAuthorities()));
-        return jwtResponse(jwt, details);
+        return sessions.open(details);
     }
 
     /** Continue with Google: the storefront posts the ID token Google Identity Services returned. */

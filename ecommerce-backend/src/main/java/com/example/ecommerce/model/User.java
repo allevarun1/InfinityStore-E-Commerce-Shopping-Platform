@@ -51,6 +51,10 @@ public class User {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private String googleSubject;
 
+    /** True for an account made by guest checkout: no password was chosen and the mobile number is not proven. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Boolean guest;
+
     @Column(length = 1000)
     private String addresses;
 
@@ -191,6 +195,9 @@ public class User {
     public void setResetTokenExpiresAt(java.time.LocalDateTime resetTokenExpiresAt) { this.resetTokenExpiresAt = resetTokenExpiresAt; }
     public int getResetAttempts() { return resetAttempts == null ? 0 : resetAttempts; }
     public void setResetAttempts(Integer resetAttempts) { this.resetAttempts = resetAttempts; }
+
+    public boolean isGuest() { return Boolean.TRUE.equals(guest); }
+    public void setGuest(Boolean guest) { this.guest = guest; }
 
     public String getGoogleSubject() {
         return googleSubject;

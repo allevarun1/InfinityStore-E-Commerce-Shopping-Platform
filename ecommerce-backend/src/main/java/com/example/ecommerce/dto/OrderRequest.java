@@ -30,6 +30,35 @@ public class OrderRequest {
     @Size(max = 40)
     private String couponCode;
 
+    /** The ad link that brought the shopper. Never validated strictly: an odd ad link must not stop a sale. */
+    private Attribution attribution;
+
+    public record Attribution(String utmSource, String utmMedium, String utmCampaign, String utmContent, String fbclid) {
+        /** Copies the values onto the order, tidied and cut to the column size. */
+        public void applyTo(com.example.ecommerce.model.Order order) {
+            order.setUtmSource(tidy(utmSource, 100));
+            order.setUtmMedium(tidy(utmMedium, 100));
+            order.setUtmCampaign(tidy(utmCampaign, 150));
+            order.setUtmContent(tidy(utmContent, 150));
+            order.setFbclid(tidy(fbclid, 500));
+        }
+
+        private static String tidy(String v, int max) {
+            if (v == null) return null;
+            String t = v.replaceAll("\\p{Cntrl}", " ").trim();
+            if (t.isEmpty()) return null;
+            return t.length() > max ? t.substring(0, max) : t;
+        }
+    }
+
+    public Attribution getAttribution() {
+        return attribution;
+    }
+
+    public void setAttribution(Attribution attribution) {
+        this.attribution = attribution;
+    }
+
     public String getCouponCode() {
         return couponCode;
     }

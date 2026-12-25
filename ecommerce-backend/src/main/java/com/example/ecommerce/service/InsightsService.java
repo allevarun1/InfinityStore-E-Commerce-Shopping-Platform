@@ -89,12 +89,7 @@ public class InsightsService {
             mix.merge(o.getPaymentMethod() == null ? "UNKNOWN" : o.getPaymentMethod(), 1, Integer::sum);
 
             BigDecimal orderNet = BigDecimal.ZERO;
-            // Coupons and multi-buy offers reduce what the shop earned: share them across the lines.
-            BigDecimal gross = BigDecimal.ZERO;
-            for (OrderItem it : o.getOrderItems()) gross = gross.add(it.getPrice().multiply(BigDecimal.valueOf(it.getQuantity())));
-            BigDecimal off = nz(o.getCouponDiscountAmount()).add(nz(o.getOfferDiscountAmount()));
-            BigDecimal factor = gross.signum() > 0 && off.signum() > 0
-                    ? gross.subtract(off).max(BigDecimal.ZERO).divide(gross, 8, RoundingMode.HALF_UP) : BigDecimal.ONE;
+            BigDecimal factor = discountFactor(o);
             for (OrderItem it : o.getOrderItems()) {
                 BigDecimal line = it.getPrice().multiply(BigDecimal.valueOf(it.getQuantity())).multiply(factor).setScale(2, RoundingMode.HALF_UP);
                 orderNet = orderNet.add(line);
@@ -157,6 +152,15 @@ public class InsightsService {
 
         return new Dashboard(window, orderCount, units, net, gst, ship, total, aov, profit, coverage,
                 orders.findByStatus("PENDING").stream().filter(o -> !OrderService.awaitingPayment(o)).count(), cancelled, testExcluded, top, low, out, series, mix, notes);
+    }
+
+    /** Coupons and multi-buy offers reduce what the shop earned: the share of each line's price that was really paid. */
+    static BigDecimal discountFactor(Order o) {
+        BigDecimal gross = BigDecimal.ZERO;
+        for (OrderItem it : o.getOrderItems()) gross = gross.add(it.getPrice().multiply(BigDecimal.valueOf(it.getQuantity())));
+        BigDecimal off = nz(o.getCouponDiscountAmount()).add(nz(o.getOfferDiscountAmount()));
+        return gross.signum() > 0 && off.signum() > 0
+                ? gross.subtract(off).max(BigDecimal.ZERO).divide(gross, 8, RoundingMode.HALF_UP) : BigDecimal.ONE;
     }
 
     private static BigDecimal nz(BigDecimal v) { return v == null ? BigDecimal.ZERO : v; }

@@ -4,7 +4,6 @@ import { ApiService } from '../services/api';
 import { useStore } from '../contexts/StoreContext';
 import { inr, inrCompact, activePrice, imageSrc } from '../lib/format';
 import { useCartActions } from '../lib/useCartActions';
-import { freeShippingFrom } from '../lib/policy';
 
 const PIN_KEY = 'infinity_pin';
 const readPin = () => { try { return localStorage.getItem(PIN_KEY) || ''; } catch { return ''; } };
@@ -96,27 +95,6 @@ export function OfferProgress({ units, saving }) {
         <div className="bar" aria-hidden="true"><span style={{ width: `${Math.min(100, (units / next.minItems) * 100)}%` }}></span></div>
       )}
     </div>
-  );
-}
-
-/** Price breakup on the product page: the saree price (final, no tax added), delivery, and the total. */
-export function PriceBreakup({ product }) {
-  const { info } = useStore();
-  if (!info) return null;
-  const base = activePrice(product);
-  const free = freeShippingFrom(info) && base > freeShippingFrom(info);
-  const ship = free ? 0 : Number(info.shippingFee || 0);
-  return (
-    <details className="breakup">
-      <summary>Price breakup</summary>
-      <dl>
-        <div><dt>Saree price</dt><dd>{inr(base)}</dd></div>
-        <div><dt>Delivery</dt><dd>{!freeShippingFrom(info) ? inrCompact(info.shippingFee)
-          : free ? 'Free' : `${inrCompact(info.shippingFee)}, free above ${inrCompact(freeShippingFrom(info))}`}</dd></div>
-        <div className="sum"><dt>You pay</dt><dd>{inr(base + ship)}</dd></div>
-      </dl>
-      <p>No hidden charges, no tax added. Your exact total is shown again before you pay.</p>
-    </details>
   );
 }
 

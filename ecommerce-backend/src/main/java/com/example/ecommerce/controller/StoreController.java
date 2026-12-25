@@ -110,8 +110,8 @@ public class StoreController {
     @Value("${app.analytics.ga-measurement-id:}")
     private String gaId;
 
-    @Value("${app.analytics.meta-pixel-id:}")
-    private String metaPixelId;
+    @Autowired
+    private com.example.ecommerce.service.AnalyticsSettings analytics;
 
     @Value("${app.growth.welcome-code:WELCOME10}")
     private String welcomeCode;
@@ -130,7 +130,7 @@ public class StoreController {
                 .body(cache.get("store-info", () -> new StoreInfo(currency, policy.freeShippingThreshold(), policy.shippingFee(), false, policy.codEnabled(),
                         paymentGateway.enabled(), paymentGateway.testMode(),
                         digitsOnly(whatsapp), blankToNull(supportEmail), blankToNull(supportPhone),
-                        blankToNull(gaId), blankToNull(metaPixelId), welcomeOffer(), defaultGstPercent,
+                        blankToNull(gaId), analytics.metaPixelId(), welcomeOffer(), defaultGstPercent,
                         phoneVerifier.webConfig(),
                         new LoginOptions(googleVerifier.clientId(), truecaller.webConfig(), whatsappOtp.enabled()),
                         mailService.configured())));

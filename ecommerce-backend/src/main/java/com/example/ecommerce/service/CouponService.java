@@ -82,6 +82,23 @@ public class CouponService {
         return String.join(" and ", n);
     }
 
+    /**
+     * Codes that depend on who the customer is need an account; the rest work for guests, once per mobile number.
+     * phone is null while the guest is only looking at the price.
+     */
+    @Transactional(readOnly = true)
+    public void checkGuest(String rawCode, String phone) {
+        String code = normalize(rawCode);
+        if (code.isEmpty()) return;
+        Coupon c = coupons.findByCodeIgnoreCase(code).orElseThrow(() -> new BusinessException(GENERIC_INVALID));
+        if (c.isFirstOrderOnly() || ReferralService.ownerOf(c) != null) {
+            throw new BusinessException("Please sign in to use this code");
+        }
+        if (phone != null && orders.countActiveByPhoneAndCoupon(phone, c.getCode()) > 0) {
+            throw new BusinessException("You have already used this code");
+        }
+    }
+
     private Applied evaluate(User user, String rawCode, BigDecimal discountedSubtotal, boolean lock) {
         String code = normalize(rawCode);
         if (code.isEmpty()) {

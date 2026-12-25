@@ -144,6 +144,9 @@ export const ApiService = {
   runAutopilot: () => api.post('/admin/autopilot/run').then(res => res.data),
   sendAutopilotMessage: (id) => api.post(`/admin/autopilot/events/${id}/send`).then(res => res.data),
   closeAutopilotMessage: (id, sent) => api.post(`/admin/autopilot/events/${id}/close`, null, { params: { sent } }).then(res => res.data),
+  salesReport: (from, to) => api.get('/admin/insights/sales-report', { params: { from, to } }).then(res => res.data),
+  analyticsSettings: () => api.get('/admin/analytics-settings').then(res => res.data),
+  saveAnalyticsSettings: (metaPixelId) => api.put('/admin/analytics-settings', { metaPixelId }).then(res => res.data),
   deliverySettings: () => api.get('/admin/delivery-settings').then(res => res.data),
   saveDeliverySettings: (payload) => api.put('/admin/delivery-settings', payload).then(res => res.data),
   resetDeliverySettings: () => api.delete('/admin/delivery-settings').then(res => res.data),
@@ -157,6 +160,14 @@ export const ApiService = {
     headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
   }).then(res => res.data),
   cancelOrder: (id) => api.post(`/orders/${id}/cancel`).then(res => res.data),
+  /** Buying without an account: price of a browser cart, then name, phone and address only. */
+  guestQuote: (items, coupon) => api.post('/store/guest/quote', { items, coupon }).then(res => res.data),
+  // Safe to repeat while the server wakes up: the key makes the server answer with the same order.
+  guestCheckout: (payload, idempotencyKey) => withWakeRetry(() => api.post('/store/guest/checkout', payload, {
+    headers: { 'Idempotency-Key': idempotencyKey },
+  })).then(res => res.data),
+  order: (id) => api.get(`/orders/${id}`).then(res => res.data),
+  checkPayment: (id) => api.post(`/orders/${id}/pay/check`).then(res => res.data),
   payOrder: (id) => api.post(`/orders/${id}/pay`).then(res => res.data),
   verifyPayment: (id, payload) => api.post(`/orders/${id}/pay/verify`, payload).then(res => res.data),
   orders: () => api.get('/orders/history').then(res => res.data),

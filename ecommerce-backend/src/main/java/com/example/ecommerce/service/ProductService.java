@@ -230,6 +230,26 @@ public class ProductService {
         return issues;
     }
 
+    /** Price given to sarees that are waiting for their real one; see ProductRepository.PUBLIC. */
+    static final BigDecimal PLACEHOLDER_PRICE = new BigDecimal("99999");
+
+    /** Published, but kept out of the shop because the price is a placeholder and nothing is in stock. */
+    public static boolean hiddenAsPlaceholder(Product p) {
+        return p.isPublished() && p.getPrice() != null && p.getPrice().compareTo(PLACEHOLDER_PRICE) == 0
+                && (p.getStockQuantity() == null || p.getStockQuantity() <= 0);
+    }
+
+    /** Details shoppers look for that are still empty. The saree page simply leaves them out. */
+    public static List<String> missingDetails(Product p) {
+        List<String> missing = new ArrayList<>();
+        if (p.getFabric() == null) missing.add("fabric");
+        if (p.getLengthMeters() == null) missing.add("length");
+        if (p.getBlouseIncluded() == null) missing.add("blouse piece");
+        if (p.getCareInstructions() == null) missing.add("care instructions");
+        if (p.getSku() == null) missing.add("saree code (SKU)");
+        return missing;
+    }
+
     private void apply(Product product, ProductRequest r, Category category) {
         product.setName(r.getName().trim());
         product.setDescription(r.getDescription() == null ? "" : r.getDescription().trim());

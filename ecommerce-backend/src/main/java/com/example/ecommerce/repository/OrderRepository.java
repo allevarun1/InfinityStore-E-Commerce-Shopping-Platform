@@ -82,10 +82,25 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     Optional<Order> findByPaymentReference(String paymentReference);
 
+    /** Only the id, so the order itself is first read under lockById and is never a stale copy. */
+    @Query("select o.id from Order o where o.paymentReference = :reference")
+    List<Long> findIdsByPaymentReference(@Param("reference") String reference);
+
+    Optional<Order> findByIdempotencyKey(String idempotencyKey);
+
+    /** Unpaid online orders for this mobile number, whoever placed them (each one holds stock). */
+    long countByPhoneNumberAndPaymentMethodAndPaymentStatusAndStatus(String phoneNumber, String paymentMethod, String paymentStatus, String status);
+
+    @Query("select count(o) from Order o where o.phoneNumber = :phone and o.couponCode = :code and o.status <> 'CANCELLED'")
+    long countActiveByPhoneAndCoupon(@Param("phone") String phone, @Param("code") String code);
+
+    @Query("select distinct o from Order o left join fetch o.orderItems where o.orderDate >= :from and o.orderDate < :to order by o.orderDate")
+    List<Order> findBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
     /** How many online orders this customer has placed and not yet paid (each one holds stock). */
     long countByUserAndPaymentMethodAndPaymentStatusAndStatus(com.example.ecommerce.model.User user, String paymentMethod, String paymentStatus, String status);
 
     /** Online orders still waiting for payment that were placed before the cut-off. */
-    @Query("select o from Order o where o.paymentMethod = 'ONLINE' and o.paymentStatus = 'PENDING' and o.status = 'PENDING' and o.orderDate < :before")
-    List<Order> findUnpaidOnlineBefore(@Param("before") java.time.LocalDateTime before);
+    @Query("select o.id from Order o where o.paymentMethod = 'ONLINE' and o.paymentStatus = 'PENDING' and o.status = 'PENDING' and o.orderDate < :before")
+    List<Long> findUnpaidOnlineIdsBefore(@Param("before") java.time.LocalDateTime before);
 }

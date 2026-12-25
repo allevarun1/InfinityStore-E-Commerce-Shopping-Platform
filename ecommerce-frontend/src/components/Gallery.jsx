@@ -1,12 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { imageSrc } from '../lib/format';
+import { imageSrc, imageSet } from '../lib/format';
+
+// A phone screen is up to 3 times sharper than its width. 62vw makes it take the 640px copy (still about 1.8 dots per
+// point) instead of the full photo, which is several times heavier; the full photo opens when the picture is tapped.
+const STAGE_SIZES = '(min-width: 900px) 46vw, 62vw';
 
 /**
  * Product photos: thumbnails + hover zoom on desktop, swipeable slides with dots on touch screens,
  * and a full-screen viewer on click/tap. Falls back to the single main image.
  */
 export function ProductGallery({ product }) {
-  const photos = [product.imageUrl, ...(product.gallery || [])].filter(Boolean).map(imageSrc);
+  const urls = [product.imageUrl, ...(product.gallery || [])].filter(Boolean);
+  const photos = urls.map(u => imageSrc(u));
   const [index, setIndex] = useState(0);
   const [zoom, setZoom] = useState(null);
   const [viewer, setViewer] = useState(false);
@@ -41,7 +46,7 @@ export function ProductGallery({ product }) {
           {photos.map((src, i) => (
             <button key={src + i} type="button" role="tab" aria-selected={i === index} aria-label={`Photo ${i + 1} of ${photos.length}`}
               className={i === index ? 'on' : ''} onClick={() => go(i)}>
-              <img src={src} alt="" loading="lazy" width="80" height="100" />
+              <img {...imageSet(urls[i], '80px')} alt="" loading="lazy" decoding="async" width="80" height="100" />
             </button>
           ))}
         </div>
@@ -53,8 +58,8 @@ export function ProductGallery({ product }) {
             <button key={src + i} type="button" className={`gallery-slide ${zoom && i === index ? 'zoomed' : ''}`}
               onPointerMove={moveZoom} onPointerLeave={() => setZoom(null)} onClick={() => { setIndex(i); setViewer(true); }}
               aria-label={`Open photo ${i + 1} full screen`}>
-              <img src={src} alt={i === 0 ? product.name : `${product.name}, photo ${i + 1}`} data-fly-src={product.id} width="900" height="1125"
-                loading={i === 0 ? 'eager' : 'lazy'} style={zoom && i === index ? { transformOrigin: zoom } : undefined} />
+              <img {...imageSet(urls[i], STAGE_SIZES)} alt={i === 0 ? product.name : `${product.name}, photo ${i + 1}`} data-fly-src={product.id} width="900" height="1125"
+                loading={i === 0 ? 'eager' : 'lazy'} fetchPriority={i === 0 ? 'high' : 'auto'} decoding="async" style={zoom && i === index ? { transformOrigin: zoom } : undefined} />
             </button>
           ))}
         </div>

@@ -122,9 +122,10 @@ ok('guest cart page lists the item', guestLines === 1, `(${guestLines})`);
 await page.screenshot({ path: path.join(OUT, '02-guest-cart.png') });
 
 // ---------- 4. Sign in -> returns to checkout with merged cart
-await clickText('button', 'Sign in to check out');
+ok('guest cart offers checkout without an account', await page.evaluate(() => [...document.querySelectorAll('.summary button')].some(b => /Proceed to checkout/.test(b.textContent))));
+await clickText('.summary a', 'Sign in');
 await page.waitForFunction(() => location.pathname === '/login', { timeout: 8000 }).catch(() => {});
-ok('guest "Sign in to check out" goes to /login', new URL(page.url()).pathname === '/login', page.url());
+ok('guest "Sign in" goes to /login', new URL(page.url()).pathname === '/login', page.url());
 await page.waitForSelector('#username', { timeout: 10000 });
 await page.type('#username', 'customer');
 await page.type('#password', 'customer123');

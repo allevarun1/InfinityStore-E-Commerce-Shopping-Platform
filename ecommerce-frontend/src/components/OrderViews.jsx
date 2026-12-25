@@ -49,7 +49,7 @@ export function OrderItems({ order }) {
     <ul className="ck-lines">
       {(order.orderItems || []).map(item => (
         <li key={item.id}>
-          <span className="ck-thumb"><img src={imageSrc(item.product?.imageUrl)} alt="" width="56" height="70" /><b>{item.quantity}</b></span>
+          <span className="ck-thumb"><img src={imageSrc(item.product?.imageUrl, { thumb: true })} alt="" width="56" height="70" /><b>{item.quantity}</b></span>
           <span className="ck-name">{item.product?.id ? <Link to={`/products/${item.product.id}`}>{item.product.name}</Link> : item.product?.name}</span>
           <span>{inr(Number(item.price) * item.quantity)}</span>
         </li>

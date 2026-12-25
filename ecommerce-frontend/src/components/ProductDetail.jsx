@@ -16,8 +16,8 @@ import { ProductGallery } from './Gallery';
 import { NotifyMe } from './NotifyMe';
 import { ColourSwatches } from './ColourSwatches';
 import { WatchButton } from './Videos';
-import { DeliveryCheck, OfferStrip, PriceBreakup, DemandLine } from './Shopper';
-import { freeShippingFrom, codOffered, NO_RETURNS_SHORT } from '../lib/policy';
+import { DeliveryCheck, OfferStrip, DemandLine } from './Shopper';
+import { freeShippingFrom, codOffered, deliveryCharge, NO_RETURNS_SHORT } from '../lib/policy';
 
 // Search engines that run JavaScript read this to show price and availability in results.
 function setProductMeta(p) {
@@ -137,9 +137,16 @@ export function ProductDetail() {
 
   const copyCode = () => navigator.clipboard?.writeText(info.welcomeOffer.code).then(() => toast.info('Code copied')).catch(() => {});
 
+  // Only what the shop has really filled in; empty details are listed for the owner in admin instead.
   const specs = [
+    ['Fabric', product.fabric],
+    ['Length', Number(product.lengthMeters) > 0 && `${Number(product.lengthMeters).toFixed(2)} metres`],
+    ['Blouse piece', product.blouseIncluded == null ? null : product.blouseIncluded ? 'Included' : 'Not included'],
     ['Care', product.careInstructions],
   ].filter(([, v]) => v);
+  const units = Math.max(1, qty);
+  const sareeTotal = activePrice(product) * units;
+  const delivery = info ? deliveryCharge(info, sareeTotal) : null;
 
   const stockClass = soldOut ? 'out' : product.stockQuantity < LOW_STOCK ? 'low' : '';
   const stockText = soldOut ? 'Sold out' : product.stockQuantity < LOW_STOCK
@@ -180,7 +187,13 @@ export function ProductDetail() {
                 </>
               )}
             </div>
-            <small>Final price, no tax added. Delivery is shown before you pay.</small>
+            {delivery == null || soldOut ? <small>Final price, no tax added.</small> : (
+              <dl className="pay-now" aria-label="What you pay">
+                {units > 1 && <div><dt>{units} sarees</dt><dd>{inrCompact(sareeTotal)}</dd></div>}
+                <div><dt>Delivery</dt><dd>{delivery === 0 ? 'Free' : `+ ${inrCompact(delivery)}`}</dd></div>
+                <div className="sum"><dt>Total payable</dt><dd>{inrCompact(sareeTotal + delivery)}</dd></div>
+              </dl>
+            )}
           </div>
 
           {info?.welcomeOffer && (!info.welcomeOffer.productIds?.length || info.welcomeOffer.productIds.includes(product.id)) && (
@@ -192,6 +205,14 @@ export function ProductDetail() {
           )}
 
           <p className={`stock-line ${stockClass}`}><span className="dot" aria-hidden="true"></span>{stockText}</p>
+
+          {specs.length > 0 && (
+            <dl className="specs key-specs" aria-label="Saree details">
+              {specs.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+            </dl>
+          )}
+
+          {!soldOut && <DeliveryCheck />}
 
           <p className="policy-note"><i className="bi bi-info-circle" aria-hidden="true"></i><span>{NO_RETURNS_SHORT} <Link to="/shipping#returns">Details</Link></span></p>
 
@@ -232,9 +253,7 @@ export function ProductDetail() {
             </>
           )}
 
-          {!soldOut && <DeliveryCheck />}
           <OfferStrip />
-          <PriceBreakup product={product} />
 
           {info && (
             <ul className="facts">
@@ -251,19 +270,12 @@ export function ProductDetail() {
           )}
 
           <div className="acc">
-            <details open>
-              <summary>Details</summary>
-              <div className="acc-body">
-                {product.description && <p>{product.description}</p>}
-                {specs.length > 0 && (
-                  <dl className="specs">
-                    {specs.map(([label, value]) => (
-                      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-                    ))}
-                  </dl>
-                )}
-              </div>
-            </details>
+            {product.description && (
+              <details open>
+                <summary>Details</summary>
+                <div className="acc-body"><p>{product.description}</p></div>
+              </details>
+            )}
             <details>
               <summary>Shipping &amp; no-returns policy</summary>
               <div className="acc-body">
@@ -292,16 +304,14 @@ export function ProductDetail() {
 
       {!isAdmin() && !soldOut && (
         <div className="mobile-buy">
-          <div>
-            <div className="price-now">{inrCompact(activePrice(product))}</div>
-            {onDeal && <div className="price-was" style={{ fontSize: '0.8rem' }}>{inrCompact(product.price)}</div>}
+          <div className="mobile-buy-price">
+            <div className="price-now">{inrCompact(sareeTotal)}</div>
+            {delivery != null && <small>{delivery === 0 ? 'Free delivery' : `+ ${inrCompact(delivery)} delivery`}</small>}
           </div>
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => add(true)}>
             {busy ? 'Please wait…' : 'Buy now'}
           </button>
-          <button type="button" className="btn btn-outline mobile-buy-cart" disabled={busy} onClick={() => add(false)} aria-label="Add to cart">
-            <i className="bi bi-bag-plus" aria-hidden="true"></i>
-          </button>
+          <WhatsAppAsk product={product} short />
         </div>
       )}
     </div>

@@ -74,7 +74,7 @@ export function GuestCart() {
             return (
               <li className="cart-line" key={product.id}>
                 <Link to={`/products/${product.id}`} tabIndex={-1} aria-hidden="true">
-                  <img src={imageSrc(product.imageUrl)} alt="" loading="lazy" />
+                  <img src={imageSrc(product.imageUrl, { thumb: true })} alt="" loading="lazy" />
                 </Link>
                 <div>
                   <h3><Link to={`/products/${product.id}`}>{product.name}</Link></h3>
@@ -116,11 +116,11 @@ export function GuestCart() {
           <p className="secure-note">Delivery is added at checkout, where you can also apply a coupon. No tax is added.</p>
           <DeliveryCheck compact />
           <button type="button" className="btn btn-primary"
-            onClick={() => navigate('/login', { state: { from: { pathname: '/checkout' } } })}>
-            Sign in to check out
+            onClick={() => navigate('/checkout')}>
+            Proceed to checkout
           </button>
           <p className="secure-note" style={{ textAlign: 'center' }}>
-            New here? <Link to="/register" state={{ from: { pathname: '/checkout' } }}>Create an account</Link> — your cart is kept.
+            <span>No account needed. Have one? <Link to="/login" state={{ from: { pathname: '/checkout' } }}>Sign in</Link>, your cart is kept.</span>
           </p>
           {codOffered(info) && <p className="secure-note"><i className="bi bi-cash-coin" aria-hidden="true"></i> Cash on delivery available</p>}
           <p style={{ textAlign: 'center', marginTop: 8 }}><Link to="/#products">Continue shopping</Link></p>

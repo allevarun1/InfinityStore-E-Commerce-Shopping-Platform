@@ -16,9 +16,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.security.SecureRandom;
 import java.time.Duration;
@@ -98,6 +101,9 @@ public class OrderService {
     @Autowired
     private ReferralService referralService;
 
+    @Autowired
+    private PlatformTransactionManager transactions;
+
     public PaymentOptions paymentOptions() {
         return new PaymentOptions(policy.codEnabled(), paymentGateway.enabled(), paymentGateway.testMode());
     }
@@ -110,6 +116,11 @@ public class OrderService {
     public PriceQuote quoteCart(User user, String couponCode) {
         List<CartItem> items = cartItemRepository.findByUser(user);
         return priceWithCoupon(user, items, couponCode, false).quote();
+    }
+
+    /** The same quote for a visitor's browser cart; nothing is saved. */
+    public PriceQuote quoteItems(User visitor, List<CartItem> items, String couponCode) {
+        return priceWithCoupon(visitor, items, couponCode, false).quote();
     }
 
     private record Priced(PriceQuote quote, CouponService.Applied applied) {
@@ -185,6 +196,13 @@ public class OrderService {
         order.setStatus("PENDING");
         order.setShippingAddress(request.getShippingAddress().trim());
         order.setPhoneNumber(request.getPhoneNumber());
+        DeliveryArea area = DeliveryArea.parse(order.getShippingAddress());
+        order.setShipCity(area.city());
+        order.setShipState(area.state());
+        order.setShipPincode(area.pincode());
+        if (request.getAttribution() != null) {
+            request.getAttribution().applyTo(order);
+        }
         order.setPaymentMethod(online ? "ONLINE" : "COD");
         order.setPaymentStatus("PENDING");
         order.setTrackingNumber(newOrderNumber());
@@ -265,9 +283,14 @@ public class OrderService {
         return orderRepository.findById(id).orElseThrow(() -> new BusinessException("Order not found"));
     }
 
+    /** The order as it is now, held until this change commits, so a payment arriving meanwhile is never overwritten. */
+    private Order lockOrder(Long id) {
+        return orderRepository.lockById(id).orElseThrow(() -> new BusinessException("Order not found"));
+    }
+
     /** Customers may cancel only orders that have not been paid or shipped. */
     public Order cancelByCustomer(User user, Long orderId) {
-        Order order = getOrderById(orderId);
+        Order order = lockOrder(orderId);
         if (!order.getUser().getId().equals(user.getId())) {
             throw new BusinessException("Order not found");
         }
@@ -278,12 +301,12 @@ public class OrderService {
     }
 
     public Order updateOrderStatus(Long orderId, String status) {
-        Order order = getOrderById(orderId);
+        Order order = lockOrder(orderId);
         return applyOrderStatus(order, status == null ? "" : status.trim().toUpperCase());
     }
 
     public Order updatePaymentStatus(Long orderId, String status) {
-        Order order = getOrderById(orderId);
+        Order order = lockOrder(orderId);
         String next = status == null ? "" : status.trim().toUpperCase();
         String current = order.getPaymentStatus();
         if (!PAYMENT_TRANSITIONS.getOrDefault(current, Set.of()).contains(next)) {
@@ -336,6 +359,22 @@ public class OrderService {
         return paymentGateway.checkoutSession(order);
     }
 
+    /**
+     * The customer came back without a result (closed the page, the UPI app did not return): asks Razorpay whether the
+     * money arrived, so a paid order is never shown as unpaid just because the webhook is late.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED) // Razorpay is asked without holding the order
+    public Order checkPayment(User user, Long orderId) {
+        Order order = ownOrder(user, orderId);
+        if (!awaitingPayment(order) || !"PENDING".equals(order.getPaymentStatus()) || order.getPaymentReference() == null
+                || !paymentGateway.enabled()) {
+            return order;
+        }
+        String paid = paymentGateway.findCapturedPayment(order.getPaymentReference());
+        return paid == null ? order
+                : new TransactionTemplate(transactions).execute(tx -> markPaid(lockOrder(orderId), paid, "customer returned"));
+    }
+
     /** The storefront's success callback: trusted only when the provider's signature checks out. */
     public Order confirmPayment(User user, Long orderId, String providerOrderId, String paymentId, String signature) {
         Order order = orderRepository.lockById(orderId)
@@ -353,10 +392,14 @@ public class OrderService {
         return markPaid(order, paymentId, "checkout");
     }
 
-    /** Provider webhook (already signature-checked): marks the matching order paid. Unknown orders are ignored. */
+    /**
+     * Provider webhook (already signature-checked): marks the matching order paid. Unknown orders are ignored. Razorpay
+     * sends several events for one payment, sometimes at the same moment: the second waits for the first and then finds
+     * the order already paid.
+     */
     public void paymentCaptured(String providerOrderId, String paymentId) {
-        orderRepository.findByPaymentReference(providerOrderId)
-                .flatMap(o -> orderRepository.lockById(o.getId()))
+        orderRepository.findIdsByPaymentReference(providerOrderId).stream().findFirst()
+                .flatMap(orderRepository::lockById)
                 .ifPresentOrElse(o -> markPaid(o, paymentId, "webhook"),
                         () -> log.info("Payment {} for unknown provider order {} ignored", paymentId, providerOrderId));
     }
@@ -407,25 +450,38 @@ public class OrderService {
      * mark them paid; otherwise cancel them so the reserved stock and coupon are released.
      */
     @Scheduled(initialDelayString = "${app.payment.expiry-initial-delay-ms:180000}", fixedDelayString = "${app.payment.expiry-interval-ms:600000}")
+    @Transactional(propagation = Propagation.NOT_SUPPORTED) // each order is settled in its own short transaction
     public void releaseUnpaidOnlineOrders() {
         if (!paymentGateway.enabled()) {
             return;
         }
-        for (Order order : orderRepository.findUnpaidOnlineBefore(LocalDateTime.now().minus(PAYMENT_WINDOW))) {
+        for (Long id : orderRepository.findUnpaidOnlineIdsBefore(LocalDateTime.now().minus(PAYMENT_WINDOW))) {
             try {
-                String paid = order.getPaymentReference() == null ? null : paymentGateway.findCapturedPayment(order.getPaymentReference());
-                if (paid != null) {
-                    markPaid(order, paid, "reconcile");
-                } else {
-                    applyOrderStatus(order, "CANCELLED");
-                    order.setPaymentStatus("FAILED");
-                    orderRepository.save(order);
-                    auditService.record("PAYMENT_EXPIRED", "ORDER", order.getId(), "not paid within " + PAYMENT_WINDOW.toMinutes() + " minutes");
-                }
+                settleUnpaid(id);
             } catch (RuntimeException e) {
-                log.warn("Could not settle unpaid order {}: {}", order.getTrackingNumber(), e.getMessage());
+                log.warn("Could not settle unpaid order id {}: {}", id, e.getMessage());
             }
         }
+    }
+
+    private void settleUnpaid(Long id) {
+        String reference = orderRepository.findById(id).map(Order::getPaymentReference).orElse(null);
+        // Razorpay is asked before the order is locked, so a slow answer never holds up a payment coming in.
+        String paid = reference == null ? null : paymentGateway.findCapturedPayment(reference);
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            Order order = lockOrder(id);
+            if (!"PENDING".equals(order.getPaymentStatus()) || !"PENDING".equals(order.getStatus())) {
+                return; // paid or cancelled while we were asking
+            }
+            if (paid != null) {
+                markPaid(order, paid, "reconcile");
+                return;
+            }
+            applyOrderStatus(order, "CANCELLED");
+            order.setPaymentStatus("FAILED");
+            orderRepository.save(order);
+            auditService.record("PAYMENT_EXPIRED", "ORDER", order.getId(), "not paid within " + PAYMENT_WINDOW.toMinutes() + " minutes");
+        });
     }
 
     private Order ownOrder(User user, Long orderId) {

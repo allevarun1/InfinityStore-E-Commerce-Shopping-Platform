@@ -39,6 +39,8 @@ public class AdminProductView {
     public String getSupplierName() { return supplierName; }
     public String getSource() { return source; }
     public Double getMarginPercent() { return marginPercent; }
+    public boolean isHiddenFromShop() { return com.example.ecommerce.service.ProductService.hiddenAsPlaceholder(product); }
+    public List<String> getMissingDetails() { return com.example.ecommerce.service.ProductService.missingDetails(product); }
     public List<String> getReadinessIssues() { return readinessIssues; }
     public String getPreviewImage() { return previewImage; }
     public List<String> getPreviewGallery() { return previewGallery; }

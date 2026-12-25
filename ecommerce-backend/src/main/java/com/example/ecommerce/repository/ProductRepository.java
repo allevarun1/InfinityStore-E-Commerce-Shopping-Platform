@@ -13,7 +13,9 @@ import com.example.ecommerce.model.Product;
 @Repository
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
-    String PUBLIC = "p.deleted = false and (p.status is null or p.status = com.example.ecommerce.model.ProductStatus.PUBLISHED)";
+    String PUBLIC = "p.deleted = false and (p.status is null or p.status = com.example.ecommerce.model.ProductStatus.PUBLISHED)"
+            // A saree still waiting for its real price (placeholder 99999, nothing in stock) stays out of the shop.
+            + " and not (p.price = 99999 and coalesce(p.stockQuantity, 0) <= 0)";
 
     // ---- Admin: everything that is not soft-deleted, whatever its lifecycle state
     List<Product> findByDeletedFalse();

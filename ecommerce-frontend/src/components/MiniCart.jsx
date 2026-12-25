@@ -65,7 +65,7 @@ export function MiniCart() {
 
   const checkout = () => {
     closeAdded();
-    navigate(isLoggedIn() ? '/checkout' : '/login', isLoggedIn() ? undefined : { state: { from: { pathname: '/checkout' } } });
+    navigate('/checkout');
   };
 
   return (

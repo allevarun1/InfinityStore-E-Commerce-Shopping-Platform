@@ -18,10 +18,19 @@ import com.example.ecommerce.service.OpportunityService;
 public class InsightsController {
     @Autowired private InsightsService insights;
     @Autowired private OpportunityService scout;
+    @Autowired private com.example.ecommerce.service.SalesReportService report;
 
     @GetMapping("/dashboard")
     public ResponseEntity<InsightsService.Dashboard> dashboard(@RequestParam(defaultValue = "30") int days) {
         return ResponseEntity.ok(insights.dashboard(days));
+    }
+
+    /** Paid orders and revenue by city, PIN code, source and saree. Totals only: no names, phone numbers or addresses. */
+    @GetMapping("/sales-report")
+    public ResponseEntity<com.example.ecommerce.service.SalesReportService.Report> salesReport(
+            @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+            @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to) {
+        return ResponseEntity.ok(report.report(from, to));
     }
 
     @GetMapping("/opportunities")

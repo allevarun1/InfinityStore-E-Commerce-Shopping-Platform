@@ -78,8 +78,8 @@ public class OrderController {
         try {
             Order order = orderService.getOrderById(id);
             User user = getAuthenticatedUser();
-            boolean isAdmin = user.getRoles().stream()
-                    .anyMatch(role -> role.getName().name().equals("ROLE_ADMIN"));
+            boolean isAdmin = SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                    .anyMatch(role -> "ROLE_ADMIN".equals(role.getAuthority()));
             if (isAdmin) {
                 return ResponseEntity.ok(OrderResponse.forAdmin(order, orderService.nextStatuses(order)));
             }
@@ -88,7 +88,7 @@ public class OrderController {
             }
             // Do not reveal that the order exists.
             return ResponseEntity.notFound().build();
-        } catch (RuntimeException e) {
+        } catch (com.example.ecommerce.service.BusinessException e) {
             return ResponseEntity.notFound().build();
         }
     }
@@ -103,6 +103,14 @@ public class OrderController {
     @PreAuthorize("hasRole('CUSTOMER') and !hasRole('ADMIN')")
     public ResponseEntity<com.example.ecommerce.service.payment.PaymentGateway.CheckoutSession> pay(@PathVariable Long id) {
         return ResponseEntity.ok(orderService.paymentSession(getAuthenticatedUser(), id));
+    }
+
+    /** The customer is back from the payment window without a result: has the money arrived? */
+    @PostMapping("/{id}/pay/check")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<OrderResponse> checkPayment(@PathVariable Long id) {
+        Order order = orderService.checkPayment(getAuthenticatedUser(), id);
+        return ResponseEntity.ok(OrderResponse.forCustomer(order, orderService.nextStatuses(order)));
     }
 
     @PostMapping("/{id}/pay/verify")

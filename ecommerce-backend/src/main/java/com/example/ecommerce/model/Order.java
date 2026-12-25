@@ -108,6 +108,16 @@ public class Order {
     @Column(name = "push_paid_at")
     private LocalDateTime pushPaidAt;
 
+    // The ad or link that brought the shopper (only when they accepted cookies), and the delivery area for reports.
+    @Column(name = "utm_source", length = 100) private String utmSource;
+    @Column(name = "utm_medium", length = 100) private String utmMedium;
+    @Column(name = "utm_campaign", length = 150) private String utmCampaign;
+    @Column(name = "utm_content", length = 150) private String utmContent;
+    @Column(name = "fbclid", length = 500) private String fbclid;
+    @Column(name = "ship_city", length = 60) private String shipCity;
+    @Column(name = "ship_state", length = 60) private String shipState;
+    @Column(name = "ship_pincode", length = 6) private String shipPincode;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<OrderItem> orderItems = new ArrayList<>();
 
@@ -250,4 +260,20 @@ public class Order {
     public String getWhatsappError() { return whatsappError; }
     public void setWhatsappError(String v) { this.whatsappError = v; }
     public LocalDateTime getPushPaidAt() { return pushPaidAt; }
+    public String getUtmSource() { return utmSource; }
+    public void setUtmSource(String v) { this.utmSource = v; }
+    public String getUtmMedium() { return utmMedium; }
+    public void setUtmMedium(String v) { this.utmMedium = v; }
+    public String getUtmCampaign() { return utmCampaign; }
+    public void setUtmCampaign(String v) { this.utmCampaign = v; }
+    public String getUtmContent() { return utmContent; }
+    public void setUtmContent(String v) { this.utmContent = v; }
+    public String getFbclid() { return fbclid; }
+    public void setFbclid(String v) { this.fbclid = v; }
+    public String getShipCity() { return shipCity; }
+    public void setShipCity(String v) { this.shipCity = v; }
+    public String getShipState() { return shipState; }
+    public void setShipState(String v) { this.shipState = v; }
+    public String getShipPincode() { return shipPincode; }
+    public void setShipPincode(String v) { this.shipPincode = v; }
 }

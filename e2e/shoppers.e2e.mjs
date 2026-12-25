@@ -76,9 +76,8 @@ ok('bad PIN is refused politely', (await page.$eval('.delivery-msg.bad', e => e.
 await page.reload({ waitUntil: 'networkidle0' });
 await page.waitForSelector('.delivery-msg.ok', { timeout: 5000 }).catch(() => {});
 ok('last good PIN is remembered', await page.$eval('#pin-p', e => e.value) === '560001' || !!(await page.$('.delivery-msg.ok')));
-await page.click('.breakup summary');
-const breakup = await page.$eval('.breakup', e => e.innerText);
-ok('price breakup shows GST and shipping', /GST \(\d+/.test(breakup) && /Shipping/.test(breakup), breakup.replace(/\s+/g, ' ').slice(0, 90));
+const breakup = await page.$eval('.pay-now', e => e.innerText);
+ok('delivery and total payable are beside the price', /Delivery/.test(breakup) && /Total payable/.test(breakup), breakup.replace(/\s+/g, ' ').slice(0, 90));
 await page.screenshot({ path: path.join(OUT, 'sh-02-pdp-tools.png') });
 
 // ---------- 3. Personal shopping -> lead
